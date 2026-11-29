@@ -88,103 +88,23 @@ wire_duration! {
 /// The scan interval of the general discovery procedure: an
 /// [`ExtScanInterval`] before STM32WB 1.22.0 and STM32WBA 1.6.0, which then
 /// limit it to legacy advertising's [`ScanInterval`].
-#[cfg(any(
-    feature = "fw_1_15_0",
-    feature = "fw_1_16_0",
-    feature = "fw_1_17_0",
-    feature = "fw_1_17_1",
-    feature = "fw_1_17_2",
-    feature = "fw_1_17_3",
-    feature = "fw_1_18_0",
-    feature = "fw_1_19_0",
-    feature = "fw_1_19_1",
-    feature = "fw_1_20_0",
-    feature = "fw_1_21_0",
-    feature = "wba_1_0_0",
-    feature = "wba_1_1_0",
-    feature = "wba_1_1_1",
-    feature = "wba_1_2_0",
-    feature = "wba_1_3_1",
-    feature = "wba_1_4_0",
-    feature = "wba_1_4_1",
-    feature = "wba_1_5_0"
-))]
+#[cfg(any(wb_before_1_22_0, wba_before_1_6_0))]
 pub type DiscoveryScanInterval = ExtScanInterval;
 /// The scan interval of the general discovery procedure: an
 /// [`ExtScanInterval`] before STM32WB 1.22.0 and STM32WBA 1.6.0, which then
 /// limit it to legacy advertising's [`ScanInterval`].
-#[cfg(not(any(
-    feature = "fw_1_15_0",
-    feature = "fw_1_16_0",
-    feature = "fw_1_17_0",
-    feature = "fw_1_17_1",
-    feature = "fw_1_17_2",
-    feature = "fw_1_17_3",
-    feature = "fw_1_18_0",
-    feature = "fw_1_19_0",
-    feature = "fw_1_19_1",
-    feature = "fw_1_20_0",
-    feature = "fw_1_21_0",
-    feature = "wba_1_0_0",
-    feature = "wba_1_1_0",
-    feature = "wba_1_1_1",
-    feature = "wba_1_2_0",
-    feature = "wba_1_3_1",
-    feature = "wba_1_4_0",
-    feature = "wba_1_4_1",
-    feature = "wba_1_5_0"
-)))]
+#[cfg(not(any(wb_before_1_22_0, wba_before_1_6_0)))]
 pub type DiscoveryScanInterval = ScanInterval;
 
 /// The scan window of the general discovery procedure: an [`ExtScanWindow`]
 /// before STM32WB 1.22.0 and STM32WBA 1.6.0, which then limit it to legacy
 /// advertising's [`ScanWindow`].
-#[cfg(any(
-    feature = "fw_1_15_0",
-    feature = "fw_1_16_0",
-    feature = "fw_1_17_0",
-    feature = "fw_1_17_1",
-    feature = "fw_1_17_2",
-    feature = "fw_1_17_3",
-    feature = "fw_1_18_0",
-    feature = "fw_1_19_0",
-    feature = "fw_1_19_1",
-    feature = "fw_1_20_0",
-    feature = "fw_1_21_0",
-    feature = "wba_1_0_0",
-    feature = "wba_1_1_0",
-    feature = "wba_1_1_1",
-    feature = "wba_1_2_0",
-    feature = "wba_1_3_1",
-    feature = "wba_1_4_0",
-    feature = "wba_1_4_1",
-    feature = "wba_1_5_0"
-))]
+#[cfg(any(wb_before_1_22_0, wba_before_1_6_0))]
 pub type DiscoveryScanWindow = ExtScanWindow;
 /// The scan window of the general discovery procedure: an [`ExtScanWindow`]
 /// before STM32WB 1.22.0 and STM32WBA 1.6.0, which then limit it to legacy
 /// advertising's [`ScanWindow`].
-#[cfg(not(any(
-    feature = "fw_1_15_0",
-    feature = "fw_1_16_0",
-    feature = "fw_1_17_0",
-    feature = "fw_1_17_1",
-    feature = "fw_1_17_2",
-    feature = "fw_1_17_3",
-    feature = "fw_1_18_0",
-    feature = "fw_1_19_0",
-    feature = "fw_1_19_1",
-    feature = "fw_1_20_0",
-    feature = "fw_1_21_0",
-    feature = "wba_1_0_0",
-    feature = "wba_1_1_0",
-    feature = "wba_1_1_1",
-    feature = "wba_1_2_0",
-    feature = "wba_1_3_1",
-    feature = "wba_1_4_0",
-    feature = "wba_1_4_1",
-    feature = "wba_1_5_0"
-)))]
+#[cfg(not(any(wb_before_1_22_0, wba_before_1_6_0)))]
 pub type DiscoveryScanWindow = ScanWindow;
 
 wire_duration! {

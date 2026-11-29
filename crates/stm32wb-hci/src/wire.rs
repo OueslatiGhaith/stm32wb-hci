@@ -523,7 +523,7 @@ where
 ///         /// Security mode 1.
 ///         Mode1 = 0x01,
 ///         /// Security mode 2, before 1.17.0.
-///         #[cfg(any(feature = "fw_1_15_0", feature = "fw_1_16_0"))]
+///         #[cfg(wb_before_1_17_0)]
 ///         Mode2 = 0x02,
 ///     }
 /// }
@@ -752,7 +752,7 @@ macro_rules! wire_values {
 ///         /// Authenticated read.
 ///         const AUTHENTICATED_READ = 0x01;
 ///         /// Secure Connections read, from 1.24.0.
-///         #[cfg(feature = "fw_1_24_0")]
+///         #[cfg(wb_since_1_24_0)]
 ///         const SC_READ = 0x40;
 ///     }
 /// }
@@ -2254,11 +2254,7 @@ mod tests {
     /// ATT bearers, later ones 64.
     #[test]
     fn enhanced_bearers_follow_the_selected_release() {
-        let last = if cfg!(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "wba_1_0_0"
-        )) {
+        let last = if cfg!(any(wb_before_1_17_0, wba_before_1_1_0)) {
             0xEA1F
         } else {
             0xEA3F

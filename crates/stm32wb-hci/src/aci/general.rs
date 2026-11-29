@@ -53,7 +53,7 @@ vendor_command! {
     }
 }
 
-#[cfg(any(feature = "fw_1_23_0", feature = "fw_1_24_0"))]
+#[cfg(wb_since_1_23_0)]
 impl<'a> AciWriteConfigData<'a> {
     /// Write `value` at `offset`, or `None` unless it is as long as the data
     /// the catalog documents there.
@@ -74,7 +74,7 @@ vendor_command! {
     }
 }
 
-#[cfg(all(test, any(feature = "fw_1_23_0", feature = "fw_1_24_0")))]
+#[cfg(all(test, wb_since_1_23_0))]
 mod tests {
     use bt_hci::cmd::{Cmd, SyncCmd};
     use bt_hci::{FromHciBytes, WriteHci};

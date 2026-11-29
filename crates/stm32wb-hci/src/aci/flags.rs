@@ -35,27 +35,7 @@ wire_flags! {
         const AUTHORIZATION_REQUEST = 0x0008;
         /// `ACI_GAP_PERIPHERAL_SECURITY_INITIATED_EVENT`, before STM32WB
         /// 1.22.0 and STM32WBA 1.6.0.
-        #[cfg(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "fw_1_17_1",
-            feature = "fw_1_17_2",
-            feature = "fw_1_17_3",
-            feature = "fw_1_18_0",
-            feature = "fw_1_19_0",
-            feature = "fw_1_19_1",
-            feature = "fw_1_20_0",
-            feature = "fw_1_21_0",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1",
-            feature = "wba_1_2_0",
-            feature = "wba_1_3_1",
-            feature = "wba_1_4_0",
-            feature = "wba_1_4_1",
-            feature = "wba_1_5_0"
-        ))]
+        #[cfg(any(wb_before_1_22_0, wba_before_1_6_0))]
         const PERIPHERAL_SECURITY_INITIATED = 0x0010;
         /// `ACI_GAP_BOND_LOST_EVENT`.
         const BOND_LOST = 0x0020;
@@ -91,10 +71,7 @@ wire_flags! {
         const SPECIFIC_RANDOM_ADDRESS = 0x01;
         /// Use LE Coded as the primary advertising PHY, on STM32WBA from
         /// 1.2.0.
-        #[cfg(all(
-            feature = "_stm32wba",
-            not(any(feature = "wba_1_0_0", feature = "wba_1_1_0", feature = "wba_1_1_1"))
-        ))]
+        #[cfg(wba_since_1_2_0)]
         const LE_CODED_PRIMARY = 0x02;
     }
 }
@@ -161,7 +138,7 @@ wire_flags! {
         const INDICATE = 0x20;
         /// `CHAR_PROP_SIGNED_WRITE`: authenticated signed writes, which
         /// STM32WBA dropped in 1.10.0.
-        #[cfg(not(feature = "wba_1_10_0"))]
+        #[cfg(not(wba_since_1_10_0))]
         const SIGNED_WRITE = 0x40;
         /// `CHAR_PROP_EXT`: extended properties.
         const EXTENDED_PROPERTIES = 0x80;
@@ -185,21 +162,11 @@ wire_flags! {
         const ENCRYPTED_WRITE = 0x20;
         /// `SC_READ`: reading requires a Secure Connections link, on STM32WB
         /// from 1.24.0 and STM32WBA from 1.8.0.
-        #[cfg(any(
-            feature = "fw_1_24_0",
-            feature = "wba_1_8_0",
-            feature = "wba_1_9_0",
-            feature = "wba_1_10_0"
-        ))]
+        #[cfg(any(wb_since_1_24_0, wba_since_1_8_0))]
         const SECURE_CONNECTIONS_READ = 0x40;
         /// `SC_WRITE`: writing requires a Secure Connections link, on
         /// STM32WB from 1.24.0 and STM32WBA from 1.8.0.
-        #[cfg(any(
-            feature = "fw_1_24_0",
-            feature = "wba_1_8_0",
-            feature = "wba_1_9_0",
-            feature = "wba_1_10_0"
-        ))]
+        #[cfg(any(wb_since_1_24_0, wba_since_1_8_0))]
         const SECURE_CONNECTIONS_WRITE = 0x80;
     }
 }
@@ -214,7 +181,7 @@ wire_flags! {
         /// `WRITE_WO_RESP`.
         const WRITE_WITHOUT_RESPONSE = 0x04;
         /// `SIGNED_WRITE`, which STM32WBA dropped in 1.10.0.
-        #[cfg(not(feature = "wba_1_10_0"))]
+        #[cfg(not(wba_since_1_10_0))]
         const SIGNED_WRITE = 0x08;
     }
 }
@@ -230,7 +197,7 @@ wire_flags! {
         const READ_REQUEST_AND_WAIT_FOR_RESPONSE = 0x04;
         /// `GATT_NOTIFY_NOTIFICATION_COMPLETION`, from 1.17.0, and
         /// STM32CubeWBA 1.1.0.
-        #[cfg(not(any(feature = "fw_1_15_0", feature = "fw_1_16_0", feature = "wba_1_0_0")))]
+        #[cfg(any(wb_since_1_17_0, wba_since_1_1_0))]
         const NOTIFICATION_COMPLETION = 0x08;
     }
 }
@@ -302,16 +269,7 @@ wire_flags! {
     pub struct HalEventMask: u32 {
         /// `ACI_HAL_SCAN_REQ_REPORT_EVENT`. STM32WB only, except that
         /// STM32WBA documents it too before 1.5.0.
-        #[cfg(any(
-            feature = "_stm32wb",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1",
-            feature = "wba_1_2_0",
-            feature = "wba_1_3_1",
-            feature = "wba_1_4_0",
-            feature = "wba_1_4_1"
-        ))]
+        #[cfg(any(feature = "_stm32wb", wba_before_1_5_0))]
         const SCAN_REQUEST_REPORT = 0x0000_0001;
         /// `ACI_HAL_SYNC_EVENT`. STM32WBA only.
         #[cfg(feature = "_stm32wba")]

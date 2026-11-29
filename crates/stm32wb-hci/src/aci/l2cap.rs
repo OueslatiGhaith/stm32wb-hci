@@ -296,7 +296,7 @@ mod tests {
     }
 
     /// The command and its encoding in releases with `max_channel_number`.
-    #[cfg(any(feature = "fw_1_23_0", feature = "fw_1_24_0"))]
+    #[cfg(wb_since_1_23_0)]
     fn connect_confirm() -> (L2capCocConnectConfirm, &'static [u8]) {
         (
             L2capCocConnectConfirm::new(
@@ -312,7 +312,7 @@ mod tests {
     }
 
     /// The command and its encoding in releases without `max_channel_number`.
-    #[cfg(not(any(feature = "fw_1_23_0", feature = "fw_1_24_0")))]
+    #[cfg(wb_before_1_23_0)]
     fn connect_confirm() -> (L2capCocConnectConfirm, &'static [u8]) {
         (
             L2capCocConnectConfirm::new(

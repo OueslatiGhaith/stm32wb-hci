@@ -10,141 +10,31 @@ use crate::wire_range;
 
 /// The highest PA level: 1.15.0 documents levels up to +6 dBm, later
 /// releases four more.
-#[cfg(feature = "fw_1_15_0")]
+#[cfg(wb_before_1_16_0)]
 const MAX_PA_LEVEL: u8 = 0x1F;
-#[cfg(not(feature = "fw_1_15_0"))]
+#[cfg(not(wb_before_1_16_0))]
 const MAX_PA_LEVEL: u8 = 0x23;
 
 /// The largest L2CAP PDU payload a credit based channel accepts: STM32WB
 /// 1.17.1 and STM32WBA 1.2.0 lowered it to the 248 bytes a link layer packet
 /// carries.
-#[cfg(any(
-    feature = "fw_1_15_0",
-    feature = "fw_1_16_0",
-    feature = "fw_1_17_0",
-    feature = "wba_1_0_0",
-    feature = "wba_1_1_0",
-    feature = "wba_1_1_1"
-))]
+#[cfg(any(wb_before_1_17_1, wba_before_1_2_0))]
 const MAX_COC_MPS: u16 = 0xFFFD;
-#[cfg(not(any(
-    feature = "fw_1_15_0",
-    feature = "fw_1_16_0",
-    feature = "fw_1_17_0",
-    feature = "wba_1_0_0",
-    feature = "wba_1_1_0",
-    feature = "wba_1_1_1"
-)))]
+#[cfg(not(any(wb_before_1_17_1, wba_before_1_2_0)))]
 const MAX_COC_MPS: u16 = 0x00F8;
 
 /// The highest result of a credit based connection: 1.23.0 documents
 /// three more.
-#[cfg(any(
-    feature = "fw_1_15_0",
-    feature = "fw_1_16_0",
-    feature = "fw_1_17_0",
-    feature = "fw_1_17_1",
-    feature = "fw_1_17_2",
-    feature = "fw_1_17_3",
-    feature = "fw_1_18_0",
-    feature = "fw_1_19_0",
-    feature = "fw_1_19_1",
-    feature = "fw_1_20_0",
-    feature = "fw_1_21_0",
-    feature = "fw_1_22_0",
-    feature = "fw_1_22_1",
-    feature = "wba_1_0_0",
-    feature = "wba_1_1_0",
-    feature = "wba_1_1_1",
-    feature = "wba_1_2_0",
-    feature = "wba_1_3_1",
-    feature = "wba_1_4_0",
-    feature = "wba_1_4_1",
-    feature = "wba_1_5_0",
-    feature = "wba_1_6_0",
-    feature = "wba_1_6_1"
-))]
+#[cfg(any(wb_before_1_23_0, wba_before_1_7_0))]
 const MAX_COC_CONNECT_RESULT: u16 = 0x000C;
-#[cfg(not(any(
-    feature = "fw_1_15_0",
-    feature = "fw_1_16_0",
-    feature = "fw_1_17_0",
-    feature = "fw_1_17_1",
-    feature = "fw_1_17_2",
-    feature = "fw_1_17_3",
-    feature = "fw_1_18_0",
-    feature = "fw_1_19_0",
-    feature = "fw_1_19_1",
-    feature = "fw_1_20_0",
-    feature = "fw_1_21_0",
-    feature = "fw_1_22_0",
-    feature = "fw_1_22_1",
-    feature = "wba_1_0_0",
-    feature = "wba_1_1_0",
-    feature = "wba_1_1_1",
-    feature = "wba_1_2_0",
-    feature = "wba_1_3_1",
-    feature = "wba_1_4_0",
-    feature = "wba_1_4_1",
-    feature = "wba_1_5_0",
-    feature = "wba_1_6_0",
-    feature = "wba_1_6_1"
-)))]
+#[cfg(not(any(wb_before_1_23_0, wba_before_1_7_0)))]
 const MAX_COC_CONNECT_RESULT: u16 = 0x000F;
 
 /// The highest result of a credit based reconfiguration: STM32WB 1.23.0 and
 /// STM32WBA 1.7.0 document only those the specification defines.
-#[cfg(any(
-    feature = "fw_1_15_0",
-    feature = "fw_1_16_0",
-    feature = "fw_1_17_0",
-    feature = "fw_1_17_1",
-    feature = "fw_1_17_2",
-    feature = "fw_1_17_3",
-    feature = "fw_1_18_0",
-    feature = "fw_1_19_0",
-    feature = "fw_1_19_1",
-    feature = "fw_1_20_0",
-    feature = "fw_1_21_0",
-    feature = "fw_1_22_0",
-    feature = "fw_1_22_1",
-    feature = "wba_1_0_0",
-    feature = "wba_1_1_0",
-    feature = "wba_1_1_1",
-    feature = "wba_1_2_0",
-    feature = "wba_1_3_1",
-    feature = "wba_1_4_0",
-    feature = "wba_1_4_1",
-    feature = "wba_1_5_0",
-    feature = "wba_1_6_0",
-    feature = "wba_1_6_1"
-))]
+#[cfg(any(wb_before_1_23_0, wba_before_1_7_0))]
 const MAX_COC_RECONF_RESULT: u16 = 0x000C;
-#[cfg(not(any(
-    feature = "fw_1_15_0",
-    feature = "fw_1_16_0",
-    feature = "fw_1_17_0",
-    feature = "fw_1_17_1",
-    feature = "fw_1_17_2",
-    feature = "fw_1_17_3",
-    feature = "fw_1_18_0",
-    feature = "fw_1_19_0",
-    feature = "fw_1_19_1",
-    feature = "fw_1_20_0",
-    feature = "fw_1_21_0",
-    feature = "fw_1_22_0",
-    feature = "fw_1_22_1",
-    feature = "wba_1_0_0",
-    feature = "wba_1_1_0",
-    feature = "wba_1_1_1",
-    feature = "wba_1_2_0",
-    feature = "wba_1_3_1",
-    feature = "wba_1_4_0",
-    feature = "wba_1_4_1",
-    feature = "wba_1_5_0",
-    feature = "wba_1_6_0",
-    feature = "wba_1_6_1"
-)))]
+#[cfg(not(any(wb_before_1_23_0, wba_before_1_7_0)))]
 const MAX_COC_RECONF_RESULT: u16 = 0x0004;
 
 /// The longest direct test packet payload: the BO variant sends at most 37
@@ -205,17 +95,7 @@ wire_range! {
         values = -127..=20;
         /// The host has no preference, on STM32WB from 1.18.0 and STM32WBA
         /// from 1.2.0.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "fw_1_17_1",
-            feature = "fw_1_17_2",
-            feature = "fw_1_17_3",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1"
-        )))]
+        #[cfg(any(wb_since_1_18_0, wba_since_1_2_0))]
         const NO_PREFERENCE = 127;
     }
 }

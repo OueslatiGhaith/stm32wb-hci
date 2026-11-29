@@ -806,7 +806,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "fw_1_24_0")]
+    #[cfg(wb_since_1_24_0)]
     #[test]
     fn read_permissions_answer_for_an_attribute_from_1_24_0() {
         let (bytes, len) = encode(&GattPermitRead::new(
@@ -818,7 +818,7 @@ mod tests {
         assert_eq!(bytes[..len], [0x27, 0xFD, 6, 1, 0, 1, 0x08, 0x20, 0]);
     }
 
-    #[cfg(not(feature = "fw_1_24_0"))]
+    #[cfg(wb_before_1_24_0)]
     #[test]
     fn read_permissions_name_only_the_connection_before_1_24_0() {
         let (bytes, len) = encode(&GattPermitRead::new(ConnHandle::new(1).into()));

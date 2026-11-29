@@ -114,7 +114,7 @@ wire_values! {
         /// Security mode 1: encryption.
         Mode1 = 0x01,
         /// Security mode 2: data signing, before 1.17.0.
-        #[cfg(any(feature = "fw_1_15_0", feature = "fw_1_16_0"))]
+        #[cfg(wb_before_1_17_0)]
         Mode2 = 0x02,
     }
 }
@@ -141,25 +141,25 @@ wire_values! {
         /// `GAP_GENERAL_DISCOVERY_PROC`.
         GeneralDiscovery = 0x02,
         /// `GAP_PERIODIC_ADVERTISING_CONNECTION_PROC`, on STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         PeriodicAdvertisingConnection = 0x04,
         /// `GAP_AUTO_CONNECTION_ESTABLISHMENT_PROC`.
         AutoConnectionEstablishment = 0x08,
         /// `GAP_GENERAL_CONNECTION_ESTABLISHMENT_PROC`, on STM32WBA before
         /// 1.10.0.
-        #[cfg(not(feature = "wba_1_10_0"))]
+        #[cfg(not(wba_since_1_10_0))]
         GeneralConnectionEstablishment = 0x10,
         /// `GAP_SELECTIVE_CONNECTION_ESTABLISHMENT_PROC`, on STM32WBA before
         /// 1.10.0.
-        #[cfg(not(feature = "wba_1_10_0"))]
+        #[cfg(not(wba_since_1_10_0))]
         SelectiveConnectionEstablishment = 0x20,
         /// `GAP_DIRECT_CONNECTION_ESTABLISHMENT_PROC`.
         DirectConnectionEstablishment = 0x40,
         /// `GAP_OBSERVATION_PROC`, on STM32WBA before 1.10.0.
-        #[cfg(not(feature = "wba_1_10_0"))]
+        #[cfg(not(wba_since_1_10_0))]
         Observation = 0x80,
         /// `GAP_GENERIC_SCAN_PROC`, on STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         GenericScan = 0xB0,
     }
 }
@@ -183,14 +183,7 @@ wire_values! {
     pub enum PairingFailureReason: u8 {
         /// The user cancelled or could not enter the passkey, from 1.17.1,
         /// and STM32CubeWBA 1.2.0.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1"
-        )))]
+        #[cfg(any(wb_since_1_17_1, wba_since_1_2_0))]
         PasskeyEntryFailed = 0x01,
         /// The out-of-band data is not available.
         OobNotAvailable = 0x02,
@@ -215,42 +208,11 @@ wire_values! {
         /// The numeric comparison values do not match.
         NumericComparisonFailed = 0x0C,
         /// The key was rejected, from 1.17.1, and STM32CubeWBA 1.2.0.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1"
-        )))]
+        #[cfg(any(wb_since_1_17_1, wba_since_1_2_0))]
         KeyRejected = 0x0F,
         /// The device is busy with another pairing, from 1.23.0, and
         /// STM32CubeWBA 1.7.0.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "fw_1_17_1",
-            feature = "fw_1_17_2",
-            feature = "fw_1_17_3",
-            feature = "fw_1_18_0",
-            feature = "fw_1_19_0",
-            feature = "fw_1_19_1",
-            feature = "fw_1_20_0",
-            feature = "fw_1_21_0",
-            feature = "fw_1_22_0",
-            feature = "fw_1_22_1",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1",
-            feature = "wba_1_2_0",
-            feature = "wba_1_3_1",
-            feature = "wba_1_4_0",
-            feature = "wba_1_4_1",
-            feature = "wba_1_5_0",
-            feature = "wba_1_6_0",
-            feature = "wba_1_6_1"
-        )))]
+        #[cfg(any(wb_since_1_23_0, wba_since_1_7_0))]
         Busy = 0x10,
     }
 }
@@ -269,68 +231,14 @@ wire_values! {
         /// A connection-oriented channel was given a DCID already assigned,
         /// from 1.18.0, and
         /// STM32CubeWBA 1.2.0.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "fw_1_17_1",
-            feature = "fw_1_17_2",
-            feature = "fw_1_17_3",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1"
-        )))]
+        #[cfg(any(wb_since_1_18_0, wba_since_1_2_0))]
         CocAlreadyAssignedDcid = 0x05,
         /// The peer requested an LTK unexpectedly, from 1.22.0, and STM32CubeWBA
         /// 1.6.0.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "fw_1_17_1",
-            feature = "fw_1_17_2",
-            feature = "fw_1_17_3",
-            feature = "fw_1_18_0",
-            feature = "fw_1_19_0",
-            feature = "fw_1_19_1",
-            feature = "fw_1_20_0",
-            feature = "fw_1_21_0",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1",
-            feature = "wba_1_2_0",
-            feature = "wba_1_3_1",
-            feature = "wba_1_4_0",
-            feature = "wba_1_4_1",
-            feature = "wba_1_5_0"
-        )))]
+        #[cfg(any(wb_since_1_22_0, wba_since_1_6_0))]
         SmpUnexpectedLtkRequest = 0x06,
         /// No GATT bearer was allocated, from 1.23.0, and STM32CubeWBA 1.7.0.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "fw_1_17_1",
-            feature = "fw_1_17_2",
-            feature = "fw_1_17_3",
-            feature = "fw_1_18_0",
-            feature = "fw_1_19_0",
-            feature = "fw_1_19_1",
-            feature = "fw_1_20_0",
-            feature = "fw_1_21_0",
-            feature = "fw_1_22_0",
-            feature = "fw_1_22_1",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1",
-            feature = "wba_1_2_0",
-            feature = "wba_1_3_1",
-            feature = "wba_1_4_0",
-            feature = "wba_1_4_1",
-            feature = "wba_1_5_0",
-            feature = "wba_1_6_0",
-            feature = "wba_1_6_1"
-        )))]
+        #[cfg(any(wb_since_1_23_0, wba_since_1_7_0))]
         GattBearerNotAllocated = 0x07,
     }
 }
@@ -343,31 +251,7 @@ wire_values! {
         /// The bearer was terminated.
         Terminated = 0x01,
         /// The bearer was reconfigured, from 1.23.0, and STM32CubeWBA 1.7.0.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "fw_1_17_1",
-            feature = "fw_1_17_2",
-            feature = "fw_1_17_3",
-            feature = "fw_1_18_0",
-            feature = "fw_1_19_0",
-            feature = "fw_1_19_1",
-            feature = "fw_1_20_0",
-            feature = "fw_1_21_0",
-            feature = "fw_1_22_0",
-            feature = "fw_1_22_1",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1",
-            feature = "wba_1_2_0",
-            feature = "wba_1_3_1",
-            feature = "wba_1_4_0",
-            feature = "wba_1_4_1",
-            feature = "wba_1_5_0",
-            feature = "wba_1_6_0",
-            feature = "wba_1_6_1"
-        )))]
+        #[cfg(any(wb_since_1_23_0, wba_since_1_7_0))]
         Reconfigured = 0x02,
     }
 }
@@ -439,27 +323,27 @@ wire_values! {
         SetBoth = 0x05,
         /// Append the bonded devices, and the devices given, to the
         /// resolving list, on STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         AppendBondedResolvingList = 0x08,
         /// Clear the resolving list and set it to the bonded devices and the
         /// devices given, on STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         SetBondedResolvingList = 0x09,
         /// Append the bonded devices, and the devices given, to the Filter
         /// Accept List, on STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         AppendBondedFilterAcceptList = 0x0A,
         /// Clear the Filter Accept List and set it to the bonded devices and
         /// the devices given, on STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         SetBondedFilterAcceptList = 0x0B,
         /// Append the bonded devices, and the devices given, to both lists,
         /// on STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         AppendBondedBoth = 0x0C,
         /// Clear both lists and set them to the bonded devices and the devices
         /// given, on STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         SetBondedBoth = 0x0D,
     }
 }
@@ -563,7 +447,7 @@ wire_values! {
     pub enum ConnectionProcedure: u8 {
         /// Connect to the advertiser of a periodic advertising train, on
         /// STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         PeriodicAdvertisingConnection = 0x04,
         /// Connect to any device of the Filter Accept List.
         AutoConnectionEstablishment = 0x08,
@@ -591,27 +475,7 @@ wire_values! {
         Enabled = 0x01,
         /// Report each advertiser once per scan period, from 1.22.0, and
         /// STM32CubeWBA 1.6.0.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "fw_1_17_1",
-            feature = "fw_1_17_2",
-            feature = "fw_1_17_3",
-            feature = "fw_1_18_0",
-            feature = "fw_1_19_0",
-            feature = "fw_1_19_1",
-            feature = "fw_1_20_0",
-            feature = "fw_1_21_0",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1",
-            feature = "wba_1_2_0",
-            feature = "wba_1_3_1",
-            feature = "wba_1_4_0",
-            feature = "wba_1_4_1",
-            feature = "wba_1_5_0"
-        )))]
+        #[cfg(any(wb_since_1_22_0, wba_since_1_6_0))]
         EnabledPerPeriod = 0x02,
     }
 }
@@ -624,16 +488,16 @@ wire_values! {
         /// General discovery.
         GeneralDiscovery = 0x02,
         /// General connection establishment, on STM32WBA before 1.10.0.
-        #[cfg(not(feature = "wba_1_10_0"))]
+        #[cfg(not(wba_since_1_10_0))]
         GeneralConnectionEstablishment = 0x10,
         /// Selective connection establishment, on STM32WBA before 1.10.0.
-        #[cfg(not(feature = "wba_1_10_0"))]
+        #[cfg(not(wba_since_1_10_0))]
         SelectiveConnectionEstablishment = 0x20,
         /// Observation, on STM32WBA before 1.10.0.
-        #[cfg(not(feature = "wba_1_10_0"))]
+        #[cfg(not(wba_since_1_10_0))]
         Observation = 0x80,
         /// A generic scan, on STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         GenericScan = 0xB0,
     }
 }
@@ -702,12 +566,7 @@ wire_values! {
         Required = 0x01,
         /// MITM protection is used when the IO capabilities allow it, on
         /// STM32WB from 1.24.0 and STM32WBA from 1.8.0.
-        #[cfg(any(
-            feature = "fw_1_24_0",
-            feature = "wba_1_8_0",
-            feature = "wba_1_9_0",
-            feature = "wba_1_10_0"
-        ))]
+        #[cfg(any(wb_since_1_24_0, wba_since_1_8_0))]
         Optional = 0x02,
     }
 }
@@ -792,10 +651,10 @@ wire_values! {
         /// The server lacks the resources to answer.
         InsufficientResources = 0x11,
         /// The client's view of the database is out of sync, from 1.16.0.
-        #[cfg(not(feature = "fw_1_15_0"))]
+        #[cfg(not(wb_before_1_16_0))]
         DatabaseOutOfSync = 0x12,
         /// The value is not allowed, from 1.16.0.
-        #[cfg(not(feature = "fw_1_15_0"))]
+        #[cfg(not(wb_before_1_16_0))]
         ValueNotAllowed = 0x13,
     }
 }
@@ -953,120 +812,46 @@ wire_values! {
         /// records of the GAP service, from 1.22.0 on STM32WB and 1.6.0 on
         /// STM32WBA. Earlier releases document the offset without its
         /// length.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "fw_1_17_1",
-            feature = "fw_1_17_2",
-            feature = "fw_1_17_3",
-            feature = "fw_1_18_0",
-            feature = "fw_1_19_0",
-            feature = "fw_1_19_1",
-            feature = "fw_1_20_0",
-            feature = "fw_1_21_0",
-            feature = "wba_1_0_0",
-            feature = "wba_1_1_0",
-            feature = "wba_1_1_1",
-            feature = "wba_1_2_0",
-            feature = "wba_1_3_1",
-            feature = "wba_1_4_0",
-            feature = "wba_1_4_1",
-            feature = "wba_1_5_0"
-        )))]
+        #[cfg(any(wb_since_1_22_0, wba_since_1_6_0))]
         GapAdditionalRecordNumber = 0x34 => [u8; 1],
         /// `CONFIG_DATA_SC_KEY_TYPE_OFFSET`: whether Secure Connections uses
         /// the normal or the debug keys, from 1.17.0 on STM32WB and 1.1.0 on
         /// STM32WBA.
-        #[cfg(not(any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "wba_1_0_0"
-        )))]
+        #[cfg(any(wb_since_1_17_0, wba_since_1_1_0))]
         ScKeyType = 0x35 => [u8; 1],
         /// `CONFIG_DATA_SMP_MODE_OFFSET`: the SMP mode.
         SmpMode = 0xB0 => [u8; 1],
         /// `CONFIG_DATA_LL_SCAN_CHAN_MAP_OFFSET`: the channels scanning uses,
         /// as an [`AdvChannelMap`](crate::aci::flags::AdvChannelMap). STM32WB
         /// only, except that STM32WBA 1.0.0 documents it too.
-        #[cfg(any(feature = "_stm32wb", feature = "wba_1_0_0"))]
+        #[cfg(any(feature = "_stm32wb", wba_before_1_1_0))]
         ScanChannelMap = 0xC0 => [u8; 1],
         /// `CONFIG_DATA_LL_BG_SCAN_MODE_OFFSET`: whether background scanning
         /// is enabled, on STM32WB from 1.16.0, and on STM32WBA 1.0.0, which
         /// documents it too.
-        #[cfg(any(
-            all(feature = "_stm32wb", not(feature = "fw_1_15_0")),
-            feature = "wba_1_0_0"
-        ))]
+        #[cfg(any(wb_since_1_16_0, wba_before_1_1_0))]
         BackgroundScanMode = 0xC1 => [u8; 1],
         /// `CONFIG_DATA_LL_RSSI_GOLDEN_RANGE_OFFSET`: the link layer's RSSI
         /// golden range, on STM32WBA from 1.5.0.
-        #[cfg(all(
-            feature = "_stm32wba",
-            not(any(
-                feature = "wba_1_0_0",
-                feature = "wba_1_1_0",
-                feature = "wba_1_1_1",
-                feature = "wba_1_2_0",
-                feature = "wba_1_3_1",
-                feature = "wba_1_4_0",
-                feature = "wba_1_4_1"
-            ))
-        ))]
+        #[cfg(wba_since_1_5_0)]
         RssiGoldenRange = 0xC2 => [u8; 2],
         /// `CONFIG_DATA_LL_RPA_MODE_OFFSET`: how the link layer updates
         /// resolvable private addresses, on STM32WB from 1.21.0.
-        #[cfg(all(
-            feature = "_stm32wb",
-            not(any(
-                feature = "fw_1_15_0",
-                feature = "fw_1_16_0",
-                feature = "fw_1_17_0",
-                feature = "fw_1_17_1",
-                feature = "fw_1_17_2",
-                feature = "fw_1_17_3",
-                feature = "fw_1_18_0",
-                feature = "fw_1_19_0",
-                feature = "fw_1_19_1",
-                feature = "fw_1_20_0"
-            ))
-        ))]
+        #[cfg(wb_since_1_21_0)]
         RpaMode = 0xC3 => [u8; 1],
         /// `CONFIG_DATA_LL_RX_ACL_CTRL_OFFSET`: the link layer's control of
         /// received ACL data, on STM32WBA from 1.5.0.
-        #[cfg(all(
-            feature = "_stm32wba",
-            not(any(
-                feature = "wba_1_0_0",
-                feature = "wba_1_1_0",
-                feature = "wba_1_1_1",
-                feature = "wba_1_2_0",
-                feature = "wba_1_3_1",
-                feature = "wba_1_4_0",
-                feature = "wba_1_4_1"
-            ))
-        ))]
+        #[cfg(wba_since_1_5_0)]
         RxAclControl = 0xC4 => [u8; 2],
         /// `CONFIG_DATA_LL_ISO_SCHED_MODE_OFFSET`: the link layer's
         /// isochronous scheduling mode, on STM32WBA from 1.10.0.
-        #[cfg(feature = "wba_1_10_0")]
+        #[cfg(wba_since_1_10_0)]
         IsoSchedulingMode = 0xC5 => [u8; 1],
         /// `CONFIG_DATA_LL_MAX_DATA_EXT_OFFSET`: the largest data length
         /// extension, as the supported maximum TX octets, TX time, RX octets
         /// and RX time, each a `u16`, from 1.21.0 on the full stack.
         #[cfg(all(
-            not(any(
-                feature = "fw_1_15_0",
-                feature = "fw_1_16_0",
-                feature = "fw_1_17_0",
-                feature = "fw_1_17_1",
-                feature = "fw_1_17_2",
-                feature = "fw_1_17_3",
-                feature = "fw_1_18_0",
-                feature = "fw_1_19_0",
-                feature = "fw_1_19_1",
-                feature = "fw_1_20_0"
-            )),
+            wb_since_1_21_0,
             any(feature = "stack-full-extended", feature = "stack-full")
         ))]
         MaxDataLengthExtension = 0xD1 => [u8; 8],
@@ -1087,18 +872,7 @@ wire_values! {
         StaticRandomAddress = 0x2E => [u8; 6],
         /// `CONFIG_DATA_LL_RSSI_GOLDEN_RANGE_OFFSET`: the link layer's RSSI
         /// golden range, on STM32WBA from 1.5.0.
-        #[cfg(all(
-            feature = "_stm32wba",
-            not(any(
-                feature = "wba_1_0_0",
-                feature = "wba_1_1_0",
-                feature = "wba_1_1_1",
-                feature = "wba_1_2_0",
-                feature = "wba_1_3_1",
-                feature = "wba_1_4_0",
-                feature = "wba_1_4_1"
-            ))
-        ))]
+        #[cfg(wba_since_1_5_0)]
         RssiGoldenRange = 0xC2 => [u8; 2],
     }
 }
