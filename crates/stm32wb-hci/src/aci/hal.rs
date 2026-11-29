@@ -522,16 +522,18 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn asynchronous_reads_match_synchronous() {
-        let mut buffer = [0; 251];
-        let config = <HalReadConfigData as SyncCmd>::Return::read_hci_async(
-            &[2, 0xAA, 0xBB, 0xFF][..],
-            &mut buffer,
-        )
-        .await
-        .unwrap();
-        assert_eq!(config.data.as_slice(), [0xAA, 0xBB]);
+    #[test]
+    fn asynchronous_reads_match_synchronous() {
+        crate::block_on(async {
+            let mut buffer = [0; 251];
+            let config = <HalReadConfigData as SyncCmd>::Return::read_hci_async(
+                &[2, 0xAA, 0xBB, 0xFF][..],
+                &mut buffer,
+            )
+            .await
+            .unwrap();
+            assert_eq!(config.data.as_slice(), [0xAA, 0xBB]);
+        });
     }
 
     #[test]
@@ -564,16 +566,19 @@ mod tests {
         assert!(HalWriteConfigData::entry(ConfigDataOffset::SmpMode, &[0x01]).is_some());
     }
 
-    #[tokio::test]
-    async fn asynchronous_encoding_matches_synchronous() {
-        let command =
-            HalWriteConfigData::try_new(ConfigDataOffset::StaticRandomAddress, &[1, 2, 3]).unwrap();
-        let mut buffer = [0; 16];
-        let mut writer = &mut buffer[..];
-        command.write_hci_async(&mut writer).await.unwrap();
-        let len = 16 - writer.len();
-        let (expected, expected_len) = encode(&command);
-        assert_eq!(buffer[..len], expected[..expected_len]);
+    #[test]
+    fn asynchronous_encoding_matches_synchronous() {
+        crate::block_on(async {
+            let command =
+                HalWriteConfigData::try_new(ConfigDataOffset::StaticRandomAddress, &[1, 2, 3])
+                    .unwrap();
+            let mut buffer = [0; 16];
+            let mut writer = &mut buffer[..];
+            command.write_hci_async(&mut writer).await.unwrap();
+            let len = 16 - writer.len();
+            let (expected, expected_len) = encode(&command);
+            assert_eq!(buffer[..len], expected[..expected_len]);
+        });
     }
 
     #[test]

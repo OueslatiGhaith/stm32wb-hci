@@ -45,9 +45,6 @@ extern crate self as stm32wb_hci;
 
 stm32wb_hci_macros::check_target!();
 
-// This must go FIRST so that all the other modules see its macros.
-mod fmt;
-
 pub mod aci;
 pub mod adv_data;
 #[doc(hidden)]
@@ -59,3 +56,13 @@ pub mod event;
 pub mod shci;
 pub mod standard;
 pub mod wire;
+
+#[cfg(test)]
+pub(crate) fn block_on<F: core::future::Future>(future: F) -> F::Output {
+    let mut future = core::pin::pin!(future);
+    let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
+    match future.as_mut().poll(&mut cx) {
+        core::task::Poll::Ready(output) => output,
+        core::task::Poll::Pending => panic!("in-memory future unexpectedly yielded Pending"),
+    }
+}

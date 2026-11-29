@@ -825,15 +825,17 @@ mod tests {
         assert_eq!(bytes[..len], [0x27, 0xFD, 2, 1, 0]);
     }
 
-    #[tokio::test]
-    async fn asynchronous_encoding_matches_synchronous() {
-        let command = GattAddService::new(Uuid::Uuid128([7; 16]), ServiceType::Primary, 3);
-        let mut buffer = [0; 32];
-        let mut writer = &mut buffer[..];
-        command.write_hci_async(&mut writer).await.unwrap();
-        let len = 32 - writer.len();
-        let (expected, expected_len) = encode(&command);
-        assert_eq!(buffer[..len], expected[..expected_len]);
+    #[test]
+    fn asynchronous_encoding_matches_synchronous() {
+        crate::block_on(async {
+            let command = GattAddService::new(Uuid::Uuid128([7; 16]), ServiceType::Primary, 3);
+            let mut buffer = [0; 32];
+            let mut writer = &mut buffer[..];
+            command.write_hci_async(&mut writer).await.unwrap();
+            let len = 32 - writer.len();
+            let (expected, expected_len) = encode(&command);
+            assert_eq!(buffer[..len], expected[..expected_len]);
+        });
     }
 
     #[test]
