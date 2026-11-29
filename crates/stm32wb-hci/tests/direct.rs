@@ -1,21 +1,28 @@
 //! `Direct` calls against stand-ins for the STM32WBA BLE stack functions.
 
-#![cfg(all(feature = "direct", feature = "wba_1_10_0", feature = "stack-wba-full"))]
 #![allow(non_snake_case, clippy::missing_safety_doc)]
 
-use std::sync::Mutex;
+#[cfg(all(feature = "direct", feature = "wba_1_10_0", feature = "stack-wba-full"))]
+mod wba_1_10_0 {
+    use std::sync::Mutex;
 
-use bt_hci::FromHciBytes;
-use bt_hci::cmd::controller_baseband::Reset;
-use bt_hci::cmd::le::{LeReadBufferSize, LeSetAdvParams, LeSetAdvParamsParams, LeSetExtScanParams};
-use bt_hci::param::{AddrKind, PhyParams, ScanningFilterPolicy, ScanningPhy};
-use stm32wb_hci::aci::gap::GapGetOobData;
-use stm32wb_hci::aci::gatt::GattAddService;
-use stm32wb_hci::aci::general::AciReadConfigData;
-use stm32wb_hci::aci::hal::HalReadConfigData;
-use stm32wb_hci::aci::values::{OobDataType, ReadableConfigDataOffset, ServiceType};
-use stm32wb_hci::direct::{Direct, Error};
-use stm32wb_hci::wire::Uuid;
+    use bt_hci::FromHciBytes;
+    use bt_hci::cmd::controller_baseband::Reset;
+    use bt_hci::cmd::le::{
+        LeReadBufferSize, LeSetAdvParams, LeSetAdvParamsParams, LeSetExtScanParams,
+        LeSetPeriodicAdvSubeventData,
+    };
+    use bt_hci::param::{
+        AddrKind, AdvHandle, LePeriodicAdvSubeventData, PhyParams, ScanningFilterPolicy,
+        ScanningPhy,
+    };
+    use stm32wb_hci::aci::gap::GapGetOobData;
+    use stm32wb_hci::aci::gatt::GattAddService;
+    use stm32wb_hci::aci::general::AciReadConfigData;
+    use stm32wb_hci::aci::hal::HalReadConfigData;
+    use stm32wb_hci::aci::values::{OobDataType, ReadableConfigDataOffset, ServiceType};
+    use stm32wb_hci::direct::{Direct, Error};
+    use stm32wb_hci::wire::Uuid;
 
 /// The arguments the last stand-in received.
 static ARGS: Mutex<Vec<u8>> = Mutex::new(Vec::new());
@@ -215,4 +222,107 @@ fn bt_hci_extended_scans_pass_one_set_per_phy() {
         take_args(),
         [1, 0, 0b101, 1, 0x10, 0, 0x08, 0, 0, 0x20, 0, 0x18, 0]
     );
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn HCI_LE_SET_PERIODIC_ADVERTISING_SUBEVENT_DATA(
+    adv_handle: u8,
+    num_subevents: u8,
+    subevent_param: *const u8,
+) -> u8 {
+    record(&[adv_handle, num_subevents]);
+    let mut offset = 0usize;
+    for _ in 0..num_subevents {
+        let header = unsafe { core::slice::from_raw_parts(subevent_param.add(offset), 4) };
+        let data_len = usize::from(header[3]);
+        record(unsafe { core::slice::from_raw_parts(subevent_param.add(offset), 4 + data_len) });
+        offset += 4 + data_len;
+    }
+    0
+}
+
+#[test]
+fn periodic_advertising_subevent_data_passes_variable_entries() {
+    let _test = TEST.lock().unwrap();
+    let subevents = [
+        LePeriodicAdvSubeventData {
+            subevent: 1,
+            response_slot_start: 2,
+            response_slot_count: 3,
+            subevent_data: &[0xAA, 0xBB],
+        },
+        LePeriodicAdvSubeventData {
+            subevent: 4,
+            response_slot_start: 0,
+            response_slot_count: 1,
+            subevent_data: &[],
+        },
+    ];
+    let command = LeSetPeriodicAdvSubeventData::new(AdvHandle::new(0x02), &subevents);
+    let returned = unsafe { command.call() }.unwrap();
+    assert_eq!(returned, AdvHandle::new(0x02));
+    assert_eq!(
+        take_args(),
+        [0x02, 2, 1, 2, 3, 2, 0xAA, 0xBB, 4, 0, 1, 0]
+    );
+}
+}
+
+#[cfg(all(feature = "direct", feature = "wba_1_3_1", feature = "stack-wba-full"))]
+mod wba_1_3_1 {
+    use std::sync::Mutex;
+
+    use bt_hci::FromHciBytes;
+    use bt_hci::cmd::controller_baseband::Reset;
+    use bt_hci::cmd::le::LeSetExtScanParams;
+    use bt_hci::param::{AddrKind, PhyParams, ScanningFilterPolicy, ScanningPhy};
+    use stm32wb_hci::direct::Direct;
+
+    static ARGS: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+    static TEST: Mutex<()> = Mutex::new(());
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn hci_reset() -> u8 {
+        ARGS.lock().unwrap().push(0xAA);
+        0
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn hci_le_set_extended_scan_parameters(
+        own: u8,
+        filter: u8,
+        phys: u8,
+        sets: *const u8,
+    ) -> u8 {
+        let mut args = ARGS.lock().unwrap();
+        args.extend_from_slice(&[own, filter, phys]);
+        args.extend_from_slice(unsafe {
+            core::slice::from_raw_parts(sets, phys.count_ones() as usize * 5)
+        });
+        0
+    }
+
+    #[test]
+    fn pre_1_4_targets_link_against_lowercase_symbols() {
+        let _test = TEST.lock().unwrap();
+        ARGS.lock().unwrap().clear();
+        unsafe { Reset::new().call() }.unwrap();
+        assert_eq!(std::mem::take(&mut *ARGS.lock().unwrap()), [0xAA]);
+
+        let one_m = ScanningPhy::from_hci_bytes_complete(&[1, 0x10, 0, 0x08, 0]).unwrap();
+        let command = LeSetExtScanParams::new(
+            AddrKind::PUBLIC,
+            ScanningFilterPolicy::BasicUnfiltered,
+            PhyParams {
+                le_1m_phy: Some(one_m),
+                le_2m_phy: None,
+                le_coded_phy: None,
+            },
+        );
+        unsafe { command.call() }.unwrap();
+        assert_eq!(
+            std::mem::take(&mut *ARGS.lock().unwrap()),
+            [0, 0, 0b001, 1, 0x10, 0, 0x08, 0]
+        );
+    }
 }

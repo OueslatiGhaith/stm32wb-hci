@@ -7,14 +7,16 @@
 //! command's parameters to that function and decodes what it writes back,
 //! instead of encoding an HCI packet for the stack to parse.
 //!
-//! The calls are generated from the catalog: each function takes the
-//! command's parameters in order, followed by pointers to its return
-//! parameters after the status, except those that echo a parameter.
+//! The calls are generated from the catalog's extracted C ABI signatures:
+//! each function takes the command's parameters in order, followed by
+//! pointers to its return parameters after the status, except those that
+//! echo a parameter.
 //!
-//! Besides the commands the catalog checks, bt-hci's `LeSetExtScanParams`,
-//! `LeExtCreateConn`, and `LeExtCreateConnV2`, which write one parameter set
-//! per PHY selected, implement [`Direct`] too: the stack reads one set per
-//! PHY selected, in order.
+//! Besides the commands generated from resolved catalog layouts, bt-hci's
+//! `LeSetExtScanParams`, `LeExtCreateConn`, `LeExtCreateConnV2` (which write
+//! one parameter set per PHY selected), and `LeSetPeriodicAdvSubeventData`
+//! (whose subevent list has variable-length entries) implement [`Direct`]
+//! here, using the exact C prototypes extracted into the catalog.
 
 use bt_hci::param::Status;
 
@@ -166,7 +168,7 @@ pub mod __private {
 mod per_phy {
     use bt_hci::cmd::Cmd;
     use bt_hci::cmd::le::{LeExtCreateConn, LeSetExtScanParams};
-    use stm32wb_hci_macros::direct_available;
+    use stm32wb_hci_macros::{direct_available, direct_extern};
 
     use super::__private as d;
     use super::{Direct, Error};
@@ -196,15 +198,7 @@ mod per_phy {
         type Output = ();
 
         unsafe fn call(&self) -> Result<(), Error> {
-            unsafe extern "C" {
-                #[link_name = "HCI_LE_SET_EXTENDED_SCAN_PARAMETERS"]
-                fn hci_le_set_extended_scan_parameters(
-                    own_address_type: u8,
-                    scanning_filter_policy: u8,
-                    scanning_phys: u8,
-                    scan_param_phy: *const u8,
-                ) -> u8;
-            }
+            direct_extern!(hci_le_set_extended_scan_parameters);
             let mut buf = [0u8; 3 + 3 * SCAN_SET_WIDTH];
             let mut r = d::Reader::new(&mut buf, self.params())?;
             let &[own_address_type, scanning_filter_policy, scanning_phys] = r.array::<3>()?;
@@ -226,17 +220,7 @@ mod per_phy {
         type Output = ();
 
         unsafe fn call(&self) -> Result<(), Error> {
-            unsafe extern "C" {
-                #[link_name = "HCI_LE_EXTENDED_CREATE_CONNECTION"]
-                fn hci_le_extended_create_connection(
-                    initiator_filter_policy: u8,
-                    own_address_type: u8,
-                    peer_address_type: u8,
-                    peer_address: *const u8,
-                    initiating_phys: u8,
-                    init_param_phy: *const u8,
-                ) -> u8;
-            }
+            direct_extern!(hci_le_extended_create_connection);
             let mut buf = [0u8; 10 + 3 * INITIATING_SET_WIDTH];
             let mut r = d::Reader::new(&mut buf, self.params())?;
             let &[initiator_filter_policy, own_address_type, peer_address_type] = r.array::<3>()?;
@@ -267,19 +251,7 @@ mod per_phy {
         type Output = ();
 
         unsafe fn call(&self) -> Result<(), Error> {
-            unsafe extern "C" {
-                #[link_name = "HCI_LE_EXTENDED_CREATE_CONNECTION_V2"]
-                fn hci_le_extended_create_connection_v2(
-                    advertising_handle: u8,
-                    subevent: u8,
-                    initiator_filter_policy: u8,
-                    own_address_type: u8,
-                    peer_address_type: u8,
-                    peer_address: *const u8,
-                    initiating_phys: u8,
-                    init_param_phy: *const u8,
-                ) -> u8;
-            }
+            direct_extern!(hci_le_extended_create_connection_v2);
             let mut buf = [0u8; 12 + 3 * INITIATING_SET_WIDTH];
             let mut r = d::Reader::new(&mut buf, self.params())?;
             let &[
@@ -310,6 +282,49 @@ mod per_phy {
                     sets.as_ptr(),
                 )
             })
+        }
+    }
+}
+
+/// bt-hci's `LeSetPeriodicAdvSubeventData`, whose `Subevent_Param` list holds
+/// variable-length entries so the catalog leaves its parameter layout
+/// unresolved.
+#[stm32wb_hci_macros::direct_available(hci_le_set_periodic_advertising_subevent_data)]
+mod pawr_subevent {
+    use bt_hci::cmd::{Cmd, SyncCmd};
+    use stm32wb_hci_macros::{direct_extern, direct_implemented};
+
+    use super::__private as d;
+    use super::{Direct, Error};
+
+    direct_implemented!(hci_le_set_periodic_advertising_subevent_data);
+
+    impl Direct for bt_hci::cmd::le::LeSetPeriodicAdvSubeventData<'_> {
+        type Output = <Self as SyncCmd>::Return;
+
+        unsafe fn call(&self) -> Result<Self::Output, Error> {
+            direct_extern!(hci_le_set_periodic_advertising_subevent_data);
+            let mut buf = [0u8; 255];
+            let mut r = d::Reader::new(&mut buf, self.params())?;
+            let &[advertising_handle, num_subevents] = r.array::<2>()?;
+            let subevents_start = 2;
+            for _ in 0..num_subevents {
+                let &[_, _, _, data_len] = r.array::<4>()?;
+                r.take(usize::from(data_len))?;
+            }
+            r.finish()?;
+            let subevents = &buf[subevents_start..];
+            d::status(unsafe {
+                hci_le_set_periodic_advertising_subevent_data(
+                    advertising_handle,
+                    num_subevents,
+                    subevents.as_ptr(),
+                )
+            })?;
+            let mut wbuf = [0u8; 1];
+            let mut w = d::Writer::new(&mut wbuf);
+            w.put(&[advertising_handle])?;
+            w.finish()
         }
     }
 }
