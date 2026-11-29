@@ -6,8 +6,9 @@ use itertools::Itertools;
 
 use crate::{
     Availability, Bearer, Binary, Catalog, Command, CommandDefinition, CommandScope, Completion,
-    Domain, Error, Event, EventDefinition, EventScope, Family, Layout, MemberDomain, Named,
-    Platform, Profile, ReleaseRange, ReleaseSource, StatusCode, StructDomain, Structs, Version,
+    DirectSignature, Domain, Error, Event, EventDefinition, EventScope, Family, Layout,
+    MemberDomain, Named, Platform, Profile, ReleaseRange, ReleaseSource, SnapshotDirect,
+    StatusCode, StructDomain, Structs, Version,
 };
 
 /// Everything extracted from one tagged release.
@@ -40,6 +41,8 @@ pub struct SnapshotCommand {
     pub returns: Option<Layout>,
     pub structs: Structs,
     pub bearers: Vec<Bearer>,
+    /// Extracted C ABI signature of the direct stack function, on STM32WBA.
+    pub direct: Option<SnapshotDirect>,
     /// Documented values by member, and whether it is a return parameter.
     pub domains: Vec<(String, bool, Domain)>,
 }
@@ -186,6 +189,7 @@ pub fn merge_snapshots(platform: Platform, mut snapshots: Vec<Snapshot>) -> Resu
                     },
                 )
                 .collect(),
+                direct: direct_signatures(&entries, &versions),
                 domains: domains(&entries, &versions, |command| command.domains.clone()),
             })
             .collect(),
@@ -279,6 +283,24 @@ fn available<T>(
     runs(&project(entries, profiles), versions)
         .into_iter()
         .map(|(releases, profiles)| Availability { releases, profiles })
+        .collect()
+}
+
+fn direct_signatures(
+    entries: &[(usize, SnapshotCommand)],
+    versions: &[Version],
+) -> Vec<DirectSignature> {
+    let present = entries
+        .iter()
+        .filter_map(|(index, command)| Some((*index, command.direct.clone()?)))
+        .collect::<Vec<_>>();
+    runs(&present, versions)
+        .into_iter()
+        .map(|(releases, direct)| DirectSignature {
+            releases,
+            symbol: direct.symbol,
+            params: direct.params,
+        })
         .collect()
 }
 

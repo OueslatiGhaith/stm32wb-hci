@@ -341,6 +341,7 @@ pub fn extract(
             returns: command.returns,
             structs: command.structs,
             bearers: command.bearers,
+            direct: None,
             domains,
         });
     }

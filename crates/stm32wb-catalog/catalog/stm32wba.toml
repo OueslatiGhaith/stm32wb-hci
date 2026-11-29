@@ -227,6 +227,22 @@ params = [
     "Reason: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_disconnect"
+params = [
+    "Connection_Handle: u16",
+    "Reason: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_DISCONNECT"
+params = [
+    "Connection_Handle: u16",
+    "Reason: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -287,6 +303,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-status"
 params = ["Connection_Handle: u16"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_remote_version_information"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_REMOTE_VERSION_INFORMATION"
+params = ["Connection_Handle: u16"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -335,6 +361,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Event_Mask: [u8; 8]"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_set_event_mask"
+params = ["Event_Mask: *const u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_SET_EVENT_MASK"
+params = ["Event_Mask: *const u8"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.5.0"
@@ -422,6 +458,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_reset"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_RESET"
+
 [[commands]]
 scope = "standard"
 opcode = "0x0C15"
@@ -446,6 +490,16 @@ returns = [
     "Connection_Accept_Timeout: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_connection_accept_timeout"
+params = ["Connection_Accept_Timeout: *mut u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_CONNECTION_ACCEPT_TIMEOUT"
+params = ["Connection_Accept_Timeout: *mut u16"]
+
 [[commands]]
 scope = "standard"
 opcode = "0x0C16"
@@ -466,6 +520,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Connection_Accept_Timeout: u16"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_write_connection_accept_timeout"
+params = ["Connection_Accept_Timeout: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_WRITE_CONNECTION_ACCEPT_TIMEOUT"
+params = ["Connection_Accept_Timeout: u16"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -524,6 +588,24 @@ returns = [
     "Transmit_Power_Level: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_transmit_power_level"
+params = [
+    "Connection_Handle: u16",
+    "Type: u8",
+    "Transmit_Power_Level: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_TRANSMIT_POWER_LEVEL"
+params = [
+    "Connection_Handle: u16",
+    "Type: u8",
+    "Transmit_Power_Level: *mut u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -571,6 +653,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Flow_Control_Enable: u8"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_set_controller_to_host_flow_control"
+params = ["Flow_Control_Enable: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_SET_CONTROLLER_TO_HOST_FLOW_CONTROL"
+params = ["Flow_Control_Enable: u8"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.7.0"
@@ -626,6 +718,26 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_host_buffer_size"
+params = [
+    "Host_ACL_Data_Packet_Length: u16",
+    "Host_Synchronous_Data_Packet_Length: u8",
+    "Host_Total_Num_ACL_Data_Packets: u16",
+    "Host_Total_Num_Synchronous_Data_Packets: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_HOST_BUFFER_SIZE"
+params = [
+    "Host_ACL_Data_Packet_Length: u16",
+    "Host_Synchronous_Data_Packet_Length: u8",
+    "Host_Total_Num_ACL_Data_Packets: u16",
+    "Host_Total_Num_Synchronous_Data_Packets: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Host_ACL_Data_Packet_Length"
@@ -660,6 +772,16 @@ returns = [
     "AFH_Channel_Assessment_Mode: u8",
 ]
 
+[[commands.direct]]
+releases = "1.3.1"
+symbol = "hci_read_afh_channel_assessment_mode"
+params = ["AFH_Channel_Assessment_Mode: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_AFH_CHANNEL_ASSESSMENT_MODE"
+params = ["AFH_Channel_Assessment_Mode: *mut u8"]
+
 [[commands.domains]]
 releases = "1.3.1..=1.10.0"
 member = "AFH_Channel_Assessment_Mode"
@@ -689,6 +811,16 @@ releases = "1.3.1..=1.10.0"
 completion = "command-complete"
 params = ["AFH_Channel_Assessment_Mode: u8"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.3.1"
+symbol = "hci_write_afh_channel_assessment_mode"
+params = ["AFH_Channel_Assessment_Mode: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_WRITE_AFH_CHANNEL_ASSESSMENT_MODE"
+params = ["AFH_Channel_Assessment_Mode: u8"]
 
 [[commands.domains]]
 releases = "1.3.1..=1.10.0"
@@ -728,6 +860,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Event_Mask_Page_2: [u8; 8]"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_set_event_mask_page_2"
+params = ["Event_Mask_Page_2: *const u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_SET_EVENT_MASK_PAGE_2"
+params = ["Event_Mask_Page_2: *const u8"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -775,6 +917,22 @@ returns = [
     "Status: u8",
     "Connection_Handle: u16",
     "Authenticated_Payload_Timeout: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_authenticated_payload_timeout"
+params = [
+    "Connection_Handle: u16",
+    "Authenticated_Payload_Timeout: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_AUTHENTICATED_PAYLOAD_TIMEOUT"
+params = [
+    "Connection_Handle: u16",
+    "Authenticated_Payload_Timeout: *mut u16",
 ]
 
 [[commands.domains]]
@@ -834,6 +992,22 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_write_authenticated_payload_timeout"
+params = [
+    "Connection_Handle: u16",
+    "Authenticated_Payload_Timeout: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_WRITE_AUTHENTICATED_PAYLOAD_TIMEOUT"
+params = [
+    "Connection_Handle: u16",
+    "Authenticated_Payload_Timeout: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Authenticated_Payload_Timeout"
@@ -865,6 +1039,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Interval: u16"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_set_ecosystem_base_interval"
+params = ["Interval: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_SET_ECOSYSTEM_BASE_INTERVAL"
+params = ["Interval: u16"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -900,6 +1084,26 @@ params = [
     "Vendor_Specific_Config: [u8; Vendor_Specific_Config_Length] (capacity 252)",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_configure_data_path"
+params = [
+    "Data_Path_Direction: u8",
+    "Data_Path_ID: u8",
+    "Vendor_Specific_Config_Length: u8",
+    "Vendor_Specific_Config: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_CONFIGURE_DATA_PATH"
+params = [
+    "Data_Path_Direction: u8",
+    "Data_Path_ID: u8",
+    "Vendor_Specific_Config_Length: u8",
+    "Vendor_Specific_Config: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -978,6 +1182,39 @@ returns = [
     "LMP_Subversion: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.1.1"
+symbol = "hci_read_local_version_information"
+params = [
+    "HCI_Version: *mut u8",
+    "HCI_Revision: *mut u16",
+    "LMP_PAL_Version: *mut u8",
+    "Manufacturer_Name: *mut u16",
+    "LMP_PAL_Subversion: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.2.0..=1.3.1"
+symbol = "hci_read_local_version_information"
+params = [
+    "HCI_Version: *mut u8",
+    "HCI_Subversion: *mut u16",
+    "LMP_Version: *mut u8",
+    "Company_Identifier: *mut u16",
+    "LMP_Subversion: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_LOCAL_VERSION_INFORMATION"
+params = [
+    "HCI_Version: *mut u8",
+    "HCI_Subversion: *mut u16",
+    "LMP_Version: *mut u8",
+    "Company_Identifier: *mut u16",
+    "LMP_Subversion: *mut u16",
+]
+
 [[commands.domains]]
 releases = "1.8.0..=1.10.0"
 member = "Company_Identifier"
@@ -1016,6 +1253,16 @@ returns = [
     "Supported_Commands: [u8; 64]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_local_supported_commands"
+params = ["Supported_Commands: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_LOCAL_SUPPORTED_COMMANDS"
+params = ["Supported_Commands: *mut u8"]
+
 [[commands]]
 scope = "standard"
 opcode = "0x1003"
@@ -1047,6 +1294,16 @@ returns = [
     "Status: u8",
     "LMP_Features: [u8; 8]",
 ]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_local_supported_features"
+params = ["LMP_Features: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_LOCAL_SUPPORTED_FEATURES"
+params = ["LMP_Features: *mut u8"]
 
 [[commands]]
 scope = "standard"
@@ -1095,6 +1352,16 @@ returns = [
     "BD_ADDR: [u8; 6]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_bd_addr"
+params = ["BD_ADDR: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_BD_ADDR"
+params = ["BD_ADDR: *mut u8"]
+
 [[commands]]
 scope = "standard"
 opcode = "0x100D"
@@ -1117,6 +1384,26 @@ params = []
 
 [commands.definitions.returns]
 unresolved = "the function's parameters are not the hci_read_local_supported_codecs_v2_cpN members followed by the hci_read_local_supported_codecs_v2_rp0 members after Status, in order"
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_local_supported_codecs_v2"
+params = [
+    "Num_Supported_Standard_Codecs: *mut u8",
+    "Standard_Codec: *mut u8",
+    "Num_Supported_Vendor_Specific_Codecs: *mut u8",
+    "Vendor_Specific_Codec: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_LOCAL_SUPPORTED_CODECS_V2"
+params = [
+    "Num_Supported_Standard_Codecs: *mut u8",
+    "Standard_Codec: *mut u8",
+    "Num_Supported_Vendor_Specific_Codecs: *mut u8",
+    "Vendor_Specific_Codec: *mut u8",
+]
 
 [[commands]]
 scope = "standard"
@@ -1145,6 +1432,28 @@ returns = [
     "Status: u8",
     "Num_Codec_Capabilities: u8",
     "Codec_Capabilities: [u8; 250]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_local_supported_codec_capabilities"
+params = [
+    "Codec_ID: *const u8",
+    "Logical_Transport_Type: u8",
+    "Direction: u8",
+    "Num_Codec_Capabilities: *mut u8",
+    "Codec_Capabilities: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_LOCAL_SUPPORTED_CODEC_CAPABILITIES"
+params = [
+    "Codec_ID: *const u8",
+    "Logical_Transport_Type: u8",
+    "Direction: u8",
+    "Num_Codec_Capabilities: *mut u8",
+    "Codec_Capabilities: *mut u8",
 ]
 
 [[commands.domains]]
@@ -1192,6 +1501,32 @@ returns = [
     "Status: u8",
     "Min_Controller_Delay: [u8; 3]",
     "Max_Controller_Delay: [u8; 3]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_local_supported_controller_delay"
+params = [
+    "Codec_ID: *const u8",
+    "Logical_Transport_Type: u8",
+    "Direction: u8",
+    "Codec_Configuration_Length: u8",
+    "Codec_Configuration: *const u8",
+    "Min_Controller_Delay: *mut u8",
+    "Max_Controller_Delay: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_LOCAL_SUPPORTED_CONTROLLER_DELAY"
+params = [
+    "Codec_ID: *const u8",
+    "Logical_Transport_Type: u8",
+    "Direction: u8",
+    "Codec_Configuration_Length: u8",
+    "Codec_Configuration: *const u8",
+    "Min_Controller_Delay: *mut u8",
+    "Max_Controller_Delay: *mut u8",
 ]
 
 [[commands.domains]]
@@ -1270,6 +1605,22 @@ returns = [
     "RSSI: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_read_rssi"
+params = [
+    "Connection_Handle: u16",
+    "RSSI: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_READ_RSSI"
+params = [
+    "Connection_Handle: u16",
+    "RSSI: *mut u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -1327,6 +1678,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["LE_Event_Mask: [u8; 8]"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_event_mask"
+params = ["LE_Event_Mask: *const u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_EVENT_MASK"
+params = ["LE_Event_Mask: *const u8"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.1.1"
@@ -1555,6 +1916,22 @@ returns = [
     "HC_Total_Num_LE_ACL_Data_Packets: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_buffer_size"
+params = [
+    "HC_LE_ACL_Data_Packet_Length: *mut u16",
+    "HC_Total_Num_LE_ACL_Data_Packets: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_BUFFER_SIZE"
+params = [
+    "HC_LE_ACL_Data_Packet_Length: *mut u16",
+    "HC_Total_Num_LE_ACL_Data_Packets: *mut u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "HC_LE_ACL_Data_Packet_Length"
@@ -1609,6 +1986,21 @@ returns = [
     "LE_Features: [u8; 8]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_local_supported_features"
+params = ["LE_Features: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.6.1"
+symbol = "HCI_LE_READ_LOCAL_SUPPORTED_FEATURES"
+params = ["LE_Features: *mut u8"]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_READ_LOCAL_SUPPORTED_FEATURES_PAGE_0"
+params = ["LE_Features: *mut u8"]
+
 [[commands]]
 scope = "standard"
 opcode = "0x2005"
@@ -1637,6 +2029,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Random_Address: [u8; 6]"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_random_address"
+params = ["Random_Address: *const u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_RANDOM_ADDRESS"
+params = ["Random_Address: *const u8"]
 
 [[commands]]
 scope = "standard"
@@ -1675,6 +2077,34 @@ params = [
     "Advertising_Filter_Policy: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_advertising_parameters"
+params = [
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Advertising_Type: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Advertising_Channel_Map: u8",
+    "Advertising_Filter_Policy: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_ADVERTISING_PARAMETERS"
+params = [
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Advertising_Type: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Advertising_Channel_Map: u8",
+    "Advertising_Filter_Policy: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -1778,6 +2208,16 @@ returns = [
     "Transmit_Power_Level: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_advertising_physical_channel_tx_power"
+params = ["Transmit_Power_Level: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_ADVERTISING_PHYSICAL_CHANNEL_TX_POWER"
+params = ["Transmit_Power_Level: *mut u8"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Transmit_Power_Level"
@@ -1831,6 +2271,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_advertising_data"
+params = [
+    "Advertising_Data_Length: u8",
+    "Advertising_Data: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_ADVERTISING_DATA"
+params = [
+    "Advertising_Data_Length: u8",
+    "Advertising_Data: *const u8",
+]
+
 [[commands]]
 scope = "standard"
 opcode = "0x2009"
@@ -1878,6 +2334,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_scan_response_data"
+params = [
+    "Scan_Response_Data_Length: u8",
+    "Scan_Response_Data: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_SCAN_RESPONSE_DATA"
+params = [
+    "Scan_Response_Data_Length: u8",
+    "Scan_Response_Data: *const u8",
+]
+
 [[commands]]
 scope = "standard"
 opcode = "0x200A"
@@ -1906,6 +2378,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Advertising_Enable: u8"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_advertising_enable"
+params = ["Advertising_Enable: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_ADVERTISING_ENABLE"
+params = ["Advertising_Enable: u8"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -1949,6 +2431,28 @@ params = [
     "Scanning_Filter_Policy: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_scan_parameters"
+params = [
+    "LE_Scan_Type: u8",
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Scanning_Filter_Policy: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_SCAN_PARAMETERS"
+params = [
+    "LE_Scan_Type: u8",
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Scanning_Filter_Policy: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -2032,6 +2536,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_scan_enable"
+params = [
+    "LE_Scan_Enable: u8",
+    "Filter_Duplicates: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_SCAN_ENABLE"
+params = [
+    "LE_Scan_Enable: u8",
+    "Filter_Duplicates: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Filter_Duplicates"
@@ -2080,6 +2600,42 @@ params = [
     "Initiator_Filter_Policy: u8",
     "Peer_Address_Type: u8",
     "Peer_Address: [u8; 6]",
+    "Own_Address_Type: u8",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_create_connection"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Initiator_Filter_Policy: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Own_Address_Type: u8",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CREATE_CONNECTION"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Initiator_Filter_Policy: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
     "Own_Address_Type: u8",
     "Conn_Interval_Min: u16",
     "Conn_Interval_Max: u16",
@@ -2211,6 +2767,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_create_connection_cancel"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CREATE_CONNECTION_CANCEL"
+
 [[commands]]
 scope = "standard"
 opcode = "0x200F"
@@ -2252,6 +2816,21 @@ returns = [
     "Filter_Accept_List_Size: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "hci_le_read_filter_accept_list_size"
+params = ["White_List_Size: *mut u8"]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "hci_le_read_filter_accept_list_size"
+params = ["Filter_Accept_List_Size: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_FILTER_ACCEPT_LIST_SIZE"
+params = ["Filter_Accept_List_Size: *mut u8"]
+
 [[commands]]
 scope = "standard"
 opcode = "0x2010"
@@ -2280,6 +2859,14 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = []
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_clear_filter_accept_list"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CLEAR_FILTER_ACCEPT_LIST"
 
 [[commands]]
 scope = "standard"
@@ -2312,6 +2899,22 @@ params = [
     "Address: [u8; 6]",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_add_device_to_filter_accept_list"
+params = [
+    "Address_Type: u8",
+    "Address: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ADD_DEVICE_TO_FILTER_ACCEPT_LIST"
+params = [
+    "Address_Type: u8",
+    "Address: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.5.0"
@@ -2361,6 +2964,22 @@ params = [
     "Address: [u8; 6]",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_remove_device_from_filter_accept_list"
+params = [
+    "Address_Type: u8",
+    "Address: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_REMOVE_DEVICE_FROM_FILTER_ACCEPT_LIST"
+params = [
+    "Address_Type: u8",
+    "Address: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.5.0"
@@ -2424,6 +3043,32 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_connection_update"
+params = [
+    "Connection_Handle: u16",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CONNECTION_UPDATE"
 params = [
     "Connection_Handle: u16",
     "Conn_Interval_Min: u16",
@@ -2515,6 +3160,16 @@ completion = "command-complete"
 params = ["LE_Channel_Map: [u8; 5]"]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_host_channel_classification"
+params = ["LE_Channel_Map: *const u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_HOST_CHANNEL_CLASSIFICATION"
+params = ["LE_Channel_Map: *const u8"]
+
 [[commands]]
 scope = "standard"
 opcode = "0x2015"
@@ -2561,6 +3216,22 @@ returns = [
     "Status: u8",
     "Connection_Handle: u16",
     "LE_Channel_Map: [u8; 5]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_channel_map"
+params = [
+    "Connection_Handle: u16",
+    "LE_Channel_Map: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_CHANNEL_MAP"
+params = [
+    "Connection_Handle: u16",
+    "LE_Channel_Map: *mut u8",
 ]
 
 [[commands.domains]]
@@ -2613,6 +3284,21 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.10.0"
 completion = "command-status"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_remote_features"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.6.1"
+symbol = "HCI_LE_READ_REMOTE_FEATURES"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_READ_REMOTE_FEATURES_PAGE_0"
 params = ["Connection_Handle: u16"]
 
 [[commands.domains]]
@@ -2670,6 +3356,24 @@ returns = [
     "Encrypted_Data: [u8; 16]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_encrypt"
+params = [
+    "Key: *const u8",
+    "Plaintext_Data: *const u8",
+    "Encrypted_Data: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ENCRYPT"
+params = [
+    "Key: *const u8",
+    "Plaintext_Data: *const u8",
+    "Encrypted_Data: *mut u8",
+]
+
 [[commands]]
 scope = "standard"
 opcode = "0x2018"
@@ -2717,6 +3421,16 @@ returns = [
     "Random_Number: [u8; 8]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_rand"
+params = ["Random_Number: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_RAND"
+params = ["Random_Number: *mut u8"]
+
 [[commands]]
 scope = "standard"
 opcode = "0x2019"
@@ -2748,6 +3462,26 @@ params = [
     "Random_Number: [u8; 8]",
     "Encrypted_Diversifier: u16",
     "Long_Term_Key: [u8; 16]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_enable_encryption"
+params = [
+    "Connection_Handle: u16",
+    "Random_Number: *const u8",
+    "Encrypted_Diversifier: u16",
+    "Long_Term_Key: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ENABLE_ENCRYPTION"
+params = [
+    "Connection_Handle: u16",
+    "Random_Number: *const u8",
+    "Encrypted_Diversifier: u16",
+    "Long_Term_Key: *const u8",
 ]
 
 [[commands.domains]]
@@ -2804,6 +3538,22 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_long_term_key_request_reply"
+params = [
+    "Connection_Handle: u16",
+    "Long_Term_Key: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_LONG_TERM_KEY_REQUEST_REPLY"
+params = [
+    "Connection_Handle: u16",
+    "Long_Term_Key: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -2855,6 +3605,16 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_long_term_key_request_negative_reply"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_LONG_TERM_KEY_REQUEST_NEGATIVE_REPLY"
+params = ["Connection_Handle: u16"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -2891,6 +3651,16 @@ returns = [
     "Status: u8",
     "LE_States: [u8; 8]",
 ]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_supported_states"
+params = ["LE_States: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_SUPPORTED_STATES"
+params = ["LE_States: *mut u8"]
 
 [[commands]]
 scope = "standard"
@@ -2935,6 +3705,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["RX_Frequency: u8"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_receiver_test"
+params = ["RX_Frequency: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_RECEIVER_TEST"
+params = ["RX_Frequency: u8"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -2988,6 +3768,24 @@ params = [
     "Packet_Payload: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_transmitter_test"
+params = [
+    "TX_Frequency: u8",
+    "Length_Of_Test_Data: u8",
+    "Packet_Payload: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_TRANSMITTER_TEST"
+params = [
+    "TX_Frequency: u8",
+    "Length_Of_Test_Data: u8",
+    "Packet_Payload: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.9.0"
@@ -3068,6 +3866,16 @@ returns = [
     "Number_Of_Packets: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_test_end"
+params = ["Number_Of_Packets: *mut u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_TEST_END"
+params = ["Number_Of_Packets: *mut u16"]
+
 [[commands]]
 scope = "standard"
 opcode = "0x2020"
@@ -3127,6 +3935,32 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_remote_connection_parameter_request_reply"
+params = [
+    "Connection_Handle: u16",
+    "Interval_Min: u16",
+    "Interval_Max: u16",
+    "Max_Latency: u16",
+    "Timeout: u16",
+    "Min_CE_Length: u16",
+    "Max_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_REMOTE_CONNECTION_PARAMETER_REQUEST_REPLY"
+params = [
+    "Connection_Handle: u16",
+    "Interval_Min: u16",
+    "Interval_Max: u16",
+    "Max_Latency: u16",
+    "Timeout: u16",
+    "Min_CE_Length: u16",
+    "Max_CE_Length: u16",
 ]
 
 [[commands.domains]]
@@ -3225,6 +4059,22 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_remote_connection_parameter_request_negative_reply"
+params = [
+    "Connection_Handle: u16",
+    "Reason: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_REMOTE_CONNECTION_PARAMETER_REQUEST_NEGATIVE_REPLY"
+params = [
+    "Connection_Handle: u16",
+    "Reason: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -3279,6 +4129,24 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_data_length"
+params = [
+    "Connection_Handle: u16",
+    "TxOctets: u16",
+    "TxTime: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_DATA_LENGTH"
+params = [
+    "Connection_Handle: u16",
+    "TxOctets: u16",
+    "TxTime: u16",
 ]
 
 [[commands.domains]]
@@ -3344,6 +4212,22 @@ returns = [
     "SuggestedMaxTxTime: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_suggested_default_data_length"
+params = [
+    "SuggestedMaxTxOctets: *mut u16",
+    "SuggestedMaxTxTime: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_SUGGESTED_DEFAULT_DATA_LENGTH"
+params = [
+    "SuggestedMaxTxOctets: *mut u16",
+    "SuggestedMaxTxTime: *mut u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "SuggestedMaxTxOctets"
@@ -3403,6 +4287,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_write_suggested_default_data_length"
+params = [
+    "SuggestedMaxTxOctets: u16",
+    "SuggestedMaxTxTime: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_WRITE_SUGGESTED_DEFAULT_DATA_LENGTH"
+params = [
+    "SuggestedMaxTxOctets: u16",
+    "SuggestedMaxTxTime: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "SuggestedMaxTxOctets"
@@ -3456,6 +4356,14 @@ releases = "1.0.0..=1.10.0"
 completion = "command-status"
 params = []
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_local_p256_public_key"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_LOCAL_P256_PUBLIC_KEY"
+
 [[commands]]
 scope = "standard"
 opcode = "0x2026"
@@ -3498,6 +4406,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-status"
 params = ["Remote_P256_Public_Key: [u8; 64]"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_generate_dhkey"
+params = ["Remote_P256_Public_Key: *const u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_GENERATE_DHKEY"
+params = ["Remote_P256_Public_Key: *const u8"]
+
 [[commands]]
 scope = "standard"
 opcode = "0x2027"
@@ -3531,6 +4449,26 @@ params = [
     "Local_IRK: [u8; 16]",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_add_device_to_resolving_list"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+    "Peer_IRK: *const u8",
+    "Local_IRK: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ADD_DEVICE_TO_RESOLVING_LIST"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+    "Peer_IRK: *const u8",
+    "Local_IRK: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -3572,6 +4510,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_remove_device_from_resolving_list"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_REMOVE_DEVICE_FROM_RESOLVING_LIST"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Peer_Identity_Address_Type"
@@ -3609,6 +4563,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_clear_resolving_list"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CLEAR_RESOLVING_LIST"
+
 [[commands]]
 scope = "standard"
 opcode = "0x202A"
@@ -3640,6 +4602,16 @@ returns = [
     "Status: u8",
     "Resolving_List_Size: u8",
 ]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_resolving_list_size"
+params = ["Resolving_List_Size: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_RESOLVING_LIST_SIZE"
+params = ["Resolving_List_Size: *mut u8"]
 
 [[commands]]
 scope = "standard"
@@ -3689,6 +4661,24 @@ params = [
 returns = [
     "Status: u8",
     "Peer_Resolvable_Address: [u8; 6]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_peer_resolvable_address"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+    "Peer_Resolvable_Address: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_PEER_RESOLVABLE_ADDRESS"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+    "Peer_Resolvable_Address: *mut u8",
 ]
 
 [[commands.domains]]
@@ -3749,6 +4739,24 @@ returns = [
     "Local_Resolvable_Address: [u8; 6]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_local_resolvable_address"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+    "Local_Resolvable_Address: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_LOCAL_RESOLVABLE_ADDRESS"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+    "Local_Resolvable_Address: *mut u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Peer_Identity_Address_Type"
@@ -3785,6 +4793,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Address_Resolution_Enable: u8"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_address_resolution_enable"
+params = ["Address_Resolution_Enable: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_ADDRESS_RESOLUTION_ENABLE"
+params = ["Address_Resolution_Enable: u8"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.9.0"
@@ -3846,6 +4864,16 @@ completion = "command-complete"
 params = ["RPA_Timeout: u16"]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_resolvable_private_address_timeout"
+params = ["RPA_Timeout: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_RESOLVABLE_PRIVATE_ADDRESS_TIMEOUT"
+params = ["RPA_Timeout: u16"]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "RPA_Timeout"
@@ -3899,6 +4927,26 @@ returns = [
     "supportedMaxTxTime: u16",
     "supportedMaxRxOctets: u16",
     "supportedMaxRxTime: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_maximum_data_length"
+params = [
+    "supportedMaxTxOctets: *mut u16",
+    "supportedMaxTxTime: *mut u16",
+    "supportedMaxRxOctets: *mut u16",
+    "supportedMaxRxTime: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_MAXIMUM_DATA_LENGTH"
+params = [
+    "supportedMaxTxOctets: *mut u16",
+    "supportedMaxTxTime: *mut u16",
+    "supportedMaxRxOctets: *mut u16",
+    "supportedMaxRxTime: *mut u16",
 ]
 
 [[commands.domains]]
@@ -3972,6 +5020,24 @@ returns = [
     "Connection_Handle: u16",
     "TX_PHY: u8",
     "RX_PHY: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_phy"
+params = [
+    "Connection_Handle: u16",
+    "TX_PHY: *mut u8",
+    "RX_PHY: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_PHY"
+params = [
+    "Connection_Handle: u16",
+    "TX_PHY: *mut u8",
+    "RX_PHY: *mut u8",
 ]
 
 [[commands.domains]]
@@ -4087,6 +5153,24 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_default_phy"
+params = [
+    "ALL_PHYS: u8",
+    "TX_PHYS: u8",
+    "RX_PHYS: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_DEFAULT_PHY"
+params = [
+    "ALL_PHYS: u8",
+    "TX_PHYS: u8",
+    "RX_PHYS: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.5.0"
 member = "ALL_PHYS"
@@ -4187,6 +5271,28 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "ALL_PHYS: u8",
+    "TX_PHYS: u8",
+    "RX_PHYS: u8",
+    "PHY_options: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_phy"
+params = [
+    "Connection_Handle: u16",
+    "ALL_PHYS: u8",
+    "TX_PHYS: u8",
+    "RX_PHYS: u8",
+    "PHY_options: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_PHY"
 params = [
     "Connection_Handle: u16",
     "ALL_PHYS: u8",
@@ -4316,6 +5422,24 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_receiver_test_v2"
+params = [
+    "RX_Frequency: u8",
+    "PHY: u8",
+    "Modulation_Index: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_RECEIVER_TEST_V2"
+params = [
+    "RX_Frequency: u8",
+    "PHY: u8",
+    "Modulation_Index: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Modulation_Index"
@@ -4435,6 +5559,26 @@ params = [
     "PHY: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_transmitter_test_v2"
+params = [
+    "TX_Frequency: u8",
+    "Length_Of_Test_Data: u8",
+    "Packet_Payload: u8",
+    "PHY: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_TRANSMITTER_TEST_V2"
+params = [
+    "TX_Frequency: u8",
+    "Length_Of_Test_Data: u8",
+    "Packet_Payload: u8",
+    "PHY: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.9.0"
@@ -4558,6 +5702,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_advertising_set_random_address"
+params = [
+    "Advertising_Handle: u8",
+    "Random_Address: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_ADVERTISING_SET_RANDOM_ADDRESS"
+params = [
+    "Advertising_Handle: u8",
+    "Random_Address: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Handle"
@@ -4616,6 +5776,50 @@ params = [
 returns = [
     "Status: u8",
     "Selected_TX_Power: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_extended_advertising_parameters"
+params = [
+    "Advertising_Handle: u8",
+    "Adv_Event_Properties: u16",
+    "Primary_Adv_Interval_Min: *const u8",
+    "Primary_Adv_Interval_Max: *const u8",
+    "Primary_Adv_Channel_Map: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Adv_Filter_Policy: u8",
+    "Adv_TX_Power: u8",
+    "Primary_Adv_PHY: u8",
+    "Secondary_Adv_Max_Skip: u8",
+    "Secondary_Adv_PHY: u8",
+    "Adv_SID: u8",
+    "Scan_Req_Notification_Enable: u8",
+    "Selected_TX_Power: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS"
+params = [
+    "Advertising_Handle: u8",
+    "Adv_Event_Properties: u16",
+    "Primary_Adv_Interval_Min: *const u8",
+    "Primary_Adv_Interval_Max: *const u8",
+    "Primary_Adv_Channel_Map: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Adv_Filter_Policy: u8",
+    "Adv_TX_Power: u8",
+    "Primary_Adv_PHY: u8",
+    "Secondary_Adv_Max_Skip: u8",
+    "Secondary_Adv_PHY: u8",
+    "Adv_SID: u8",
+    "Scan_Req_Notification_Enable: u8",
+    "Selected_TX_Power: *mut u8",
 ]
 
 [[commands.domains]]
@@ -4828,6 +6032,28 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_extended_advertising_data"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Fragment_Preference: u8",
+    "Advertising_Data_Length: u8",
+    "Advertising_Data: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_EXTENDED_ADVERTISING_DATA"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Fragment_Preference: u8",
+    "Advertising_Data_Length: u8",
+    "Advertising_Data: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Handle"
@@ -4893,6 +6119,28 @@ params = [
     "Scan_Response_Data: [u8; Scan_Response_Data_Length] (capacity 251)",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_extended_scan_response_data"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Fragment_Preference: u8",
+    "Scan_Response_Data_Length: u8",
+    "Scan_Response_Data: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_EXTENDED_SCAN_RESPONSE_DATA"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Fragment_Preference: u8",
+    "Scan_Response_Data_Length: u8",
+    "Scan_Response_Data: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -4964,6 +6212,24 @@ Adv_Set_t = [
     "Max_Extended_Advertising_Events: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_extended_advertising_enable"
+params = [
+    "Enable: u8",
+    "Num_Sets: u8",
+    "Adv_Set: *const Adv_Set_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_EXTENDED_ADVERTISING_ENABLE"
+params = [
+    "Enable: u8",
+    "Num_Sets: u8",
+    "Adv_Set: *const Adv_Set_t",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Enable"
@@ -5012,6 +6278,16 @@ returns = [
     "Max_Advertising_Data_Length: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_maximum_advertising_data_length"
+params = ["Max_Advertising_Data_Length: *mut u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_MAXIMUM_ADVERTISING_DATA_LENGTH"
+params = ["Max_Advertising_Data_Length: *mut u16"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Max_Advertising_Data_Length"
@@ -5049,6 +6325,16 @@ returns = [
     "Status: u8",
     "Num_Supported_Advertising_Sets: u8",
 ]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_number_of_supported_advertising_sets"
+params = ["Num_Supported_Advertising_Sets: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_NUMBER_OF_SUPPORTED_ADVERTISING_SETS"
+params = ["Num_Supported_Advertising_Sets: *mut u8"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -5092,6 +6378,16 @@ completion = "command-complete"
 params = ["Advertising_Handle: u8"]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_remove_advertising_set"
+params = ["Advertising_Handle: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_REMOVE_ADVERTISING_SET"
+params = ["Advertising_Handle: u8"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Handle"
@@ -5133,6 +6429,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_clear_advertising_sets"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CLEAR_ADVERTISING_SETS"
+
 [[commands]]
 scope = "standard"
 opcode = "0x203E"
@@ -5158,6 +6462,26 @@ params = [
     "Periodic_Adv_Properties: u16",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_periodic_advertising_parameters"
+params = [
+    "Advertising_Handle: u8",
+    "Periodic_Adv_Interval_Min: u16",
+    "Periodic_Adv_Interval_Max: u16",
+    "Periodic_Adv_Properties: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_PERIODIC_ADVERTISING_PARAMETERS"
+params = [
+    "Advertising_Handle: u8",
+    "Periodic_Adv_Interval_Min: u16",
+    "Periodic_Adv_Interval_Max: u16",
+    "Periodic_Adv_Properties: u16",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -5207,6 +6531,26 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_periodic_advertising_data"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Advertising_Data_Length: u8",
+    "Advertising_Data: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_PERIODIC_ADVERTISING_DATA"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Advertising_Data_Length: u8",
+    "Advertising_Data: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Handle"
@@ -5246,6 +6590,22 @@ params = [
     "Advertising_Handle: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_periodic_advertising_enable"
+params = [
+    "Enable: u8",
+    "Advertising_Handle: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_PERIODIC_ADVERTISING_ENABLE"
+params = [
+    "Enable: u8",
+    "Advertising_Handle: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -5314,6 +6674,26 @@ Scan_Param_Phy_t = [
     "Scan_Type: u8",
     "Scan_Interval: u16",
     "Scan_Window: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_extended_scan_parameters"
+params = [
+    "Own_Address_Type: u8",
+    "Scanning_Filter_Policy: u8",
+    "Scanning_PHYs: u8",
+    "Scan_Param_Phy: *const Scan_Param_Phy_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_EXTENDED_SCAN_PARAMETERS"
+params = [
+    "Own_Address_Type: u8",
+    "Scanning_Filter_Policy: u8",
+    "Scanning_PHYs: u8",
+    "Scan_Param_Phy: *const Scan_Param_Phy_t",
 ]
 
 [[commands.domains]]
@@ -5421,6 +6801,26 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_extended_scan_enable"
+params = [
+    "Enable: u8",
+    "Filter_Duplicates: u8",
+    "Duration: u16",
+    "Period: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_EXTENDED_SCAN_ENABLE"
+params = [
+    "Enable: u8",
+    "Filter_Duplicates: u8",
+    "Duration: u16",
+    "Period: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Duration"
@@ -5508,6 +6908,30 @@ Init_Param_Phy_t = [
     "Supervision_Timeout: u16",
     "Min_CE_Length: u16",
     "Max_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_extended_create_connection"
+params = [
+    "Initiator_Filter_Policy: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Initiating_PHYs: u8",
+    "Init_Param_Phy: *const Init_Param_Phy_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_EXTENDED_CREATE_CONNECTION"
+params = [
+    "Initiator_Filter_Policy: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Initiating_PHYs: u8",
+    "Init_Param_Phy: *const Init_Param_Phy_t",
 ]
 
 [[commands.domains]]
@@ -5616,6 +7040,32 @@ params = [
     "Sync_CTE_Type: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_periodic_advertising_create_sync"
+params = [
+    "Options: u8",
+    "Advertising_SID: u8",
+    "Advertiser_Address_Type: u8",
+    "Advertiser_Address: *const u8",
+    "Skip: u16",
+    "Sync_Timeout: u16",
+    "Sync_CTE_Type: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_PERIODIC_ADVERTISING_CREATE_SYNC"
+params = [
+    "Options: u8",
+    "Advertising_SID: u8",
+    "Advertiser_Address_Type: u8",
+    "Advertiser_Address: *const u8",
+    "Skip: u16",
+    "Sync_Timeout: u16",
+    "Sync_CTE_Type: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertiser_Address_Type"
@@ -5680,6 +7130,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_periodic_advertising_create_sync_cancel"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_PERIODIC_ADVERTISING_CREATE_SYNC_CANCEL"
+
 [[commands]]
 scope = "standard"
 opcode = "0x2046"
@@ -5700,6 +7158,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Sync_Handle: u16"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_periodic_advertising_terminate_sync"
+params = ["Sync_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_PERIODIC_ADVERTISING_TERMINATE_SYNC"
+params = ["Sync_Handle: u16"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -5730,6 +7198,24 @@ params = [
     "Advertising_SID: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_add_device_to_periodic_advertiser_list"
+params = [
+    "Advertiser_Address_Type: u8",
+    "Advertiser_Address: *const u8",
+    "Advertising_SID: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ADD_DEVICE_TO_PERIODIC_ADVERTISER_LIST"
+params = [
+    "Advertiser_Address_Type: u8",
+    "Advertiser_Address: *const u8",
+    "Advertising_SID: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -5769,6 +7255,24 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_remove_device_from_periodic_advertiser_list"
+params = [
+    "Advertiser_Address_Type: u8",
+    "Advertiser_Address: *const u8",
+    "Advertising_SID: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_REMOVE_DEVICE_FROM_PERIODIC_ADVERTISER_LIST"
+params = [
+    "Advertiser_Address_Type: u8",
+    "Advertiser_Address: *const u8",
+    "Advertising_SID: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertiser_Address_Type"
@@ -5803,6 +7307,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_clear_periodic_advertiser_list"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CLEAR_PERIODIC_ADVERTISER_LIST"
+
 [[commands]]
 scope = "standard"
 opcode = "0x204A"
@@ -5826,6 +7338,16 @@ returns = [
     "Status: u8",
     "Periodic_Advertiser_List_Size: u8",
 ]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_periodic_advertiser_list_size"
+params = ["Periodic_Advertiser_List_Size: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_PERIODIC_ADVERTISER_LIST_SIZE"
+params = ["Periodic_Advertiser_List_Size: *mut u8"]
 
 [[commands]]
 scope = "standard"
@@ -5858,6 +7380,22 @@ returns = [
     "Status: u8",
     "Min_TX_Power: u8",
     "Max_TX_Power: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_transmit_power"
+params = [
+    "Min_TX_Power: *mut u8",
+    "Max_TX_Power: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_TRANSMIT_POWER"
+params = [
+    "Min_TX_Power: *mut u8",
+    "Max_TX_Power: *mut u8",
 ]
 
 [[commands.domains]]
@@ -5897,6 +7435,22 @@ returns = [
     "RF_RX_Path_Compensation: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_rf_path_compensation"
+params = [
+    "RF_TX_Path_Compensation: *mut u16",
+    "RF_RX_Path_Compensation: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_RF_PATH_COMPENSATION"
+params = [
+    "RF_TX_Path_Compensation: *mut u16",
+    "RF_RX_Path_Compensation: *mut u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "RF_RX_Path_Compensation"
@@ -5932,6 +7486,22 @@ params = [
     "RF_RX_Path_Compensation: u16",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_write_rf_path_compensation"
+params = [
+    "RF_TX_Path_Compensation: u16",
+    "RF_RX_Path_Compensation: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_WRITE_RF_PATH_COMPENSATION"
+params = [
+    "RF_TX_Path_Compensation: u16",
+    "RF_RX_Path_Compensation: u16",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -5991,6 +7561,24 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_privacy_mode"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+    "Privacy_Mode: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_PRIVACY_MODE"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+    "Privacy_Mode: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Peer_Identity_Address_Type"
@@ -6036,6 +7624,34 @@ params = [
     "Antenna_IDs: [u8; Switching_Pattern_Length] (capacity 248)",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_receiver_test_v3"
+params = [
+    "RX_Frequency: u8",
+    "PHY: u8",
+    "Modulation_Index: u8",
+    "Expected_CTE_Length: u8",
+    "Expected_CTE_Type: u8",
+    "Slot_Durations: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_RECEIVER_TEST_V3"
+params = [
+    "RX_Frequency: u8",
+    "PHY: u8",
+    "Modulation_Index: u8",
+    "Expected_CTE_Length: u8",
+    "Expected_CTE_Type: u8",
+    "Slot_Durations: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -6167,6 +7783,34 @@ params = [
     "Antenna_IDs: [u8; Switching_Pattern_Length] (capacity 248)",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_transmitter_test_v3"
+params = [
+    "TX_Frequency: u8",
+    "Length_Of_Test_Data: u8",
+    "Packet_Payload: u8",
+    "PHY: u8",
+    "CTE_Length: u8",
+    "CTE_Type: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_TRANSMITTER_TEST_V3"
+params = [
+    "TX_Frequency: u8",
+    "Length_Of_Test_Data: u8",
+    "Packet_Payload: u8",
+    "PHY: u8",
+    "CTE_Length: u8",
+    "CTE_Type: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.6.1"
@@ -6306,6 +7950,30 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_connectionless_cte_transmit_parameters"
+params = [
+    "Advertising_Handle: u8",
+    "CTE_Length: u8",
+    "CTE_Type: u8",
+    "CTE_Count: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_CONNECTIONLESS_CTE_TRANSMIT_PARAMETERS"
+params = [
+    "Advertising_Handle: u8",
+    "CTE_Length: u8",
+    "CTE_Type: u8",
+    "CTE_Count: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Handle"
@@ -6359,6 +8027,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_connectionless_cte_transmit_enable"
+params = [
+    "Advertising_Handle: u8",
+    "CTE_Enable: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_CONNECTIONLESS_CTE_TRANSMIT_ENABLE"
+params = [
+    "Advertising_Handle: u8",
+    "CTE_Enable: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Handle"
@@ -6401,6 +8085,30 @@ params = [
 returns = [
     "Status: u8",
     "Sync_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_connectionless_iq_sampling_enable"
+params = [
+    "Sync_Handle: u16",
+    "Sampling_Enable: u8",
+    "Slot_Durations: u8",
+    "Max_Sampled_CTEs: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_CONNECTIONLESS_IQ_SAMPLING_ENABLE"
+params = [
+    "Sync_Handle: u16",
+    "Sampling_Enable: u8",
+    "Slot_Durations: u8",
+    "Max_Sampled_CTEs: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
 ]
 
 [[commands.domains]]
@@ -6467,6 +8175,28 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_connection_cte_receive_parameters"
+params = [
+    "Connection_Handle: u16",
+    "Sampling_Enable: u8",
+    "Slot_Durations: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_CONNECTION_CTE_RECEIVE_PARAMETERS"
+params = [
+    "Connection_Handle: u16",
+    "Sampling_Enable: u8",
+    "Slot_Durations: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -6522,6 +8252,26 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_connection_cte_transmit_parameters"
+params = [
+    "Connection_Handle: u16",
+    "CTE_Types: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_CONNECTION_CTE_TRANSMIT_PARAMETERS"
+params = [
+    "Connection_Handle: u16",
+    "CTE_Types: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "CTE_Types"
@@ -6569,6 +8319,28 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_connection_cte_request_enable"
+params = [
+    "Connection_Handle: u16",
+    "Enable: u8",
+    "CTE_Request_Interval: u16",
+    "Requested_CTE_Length: u8",
+    "Requested_CTE_Type: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CONNECTION_CTE_REQUEST_ENABLE"
+params = [
+    "Connection_Handle: u16",
+    "Enable: u8",
+    "CTE_Request_Interval: u16",
+    "Requested_CTE_Length: u8",
+    "Requested_CTE_Type: u8",
 ]
 
 [[commands.domains]]
@@ -6633,6 +8405,22 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_connection_cte_response_enable"
+params = [
+    "Connection_Handle: u16",
+    "Enable: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CONNECTION_CTE_RESPONSE_ENABLE"
+params = [
+    "Connection_Handle: u16",
+    "Enable: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -6671,6 +8459,26 @@ returns = [
     "Num_Antennae: u8",
     "Max_Switching_Pattern_Length: u8",
     "Max_CTE_Length: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_antenna_information"
+params = [
+    "Supported_Switching_Sampling_Rates: *mut u8",
+    "Num_Antennae: *mut u8",
+    "Max_Switching_Pattern_Length: *mut u8",
+    "Max_CTE_Length: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_ANTENNA_INFORMATION"
+params = [
+    "Supported_Switching_Sampling_Rates: *mut u8",
+    "Num_Antennae: *mut u8",
+    "Max_Switching_Pattern_Length: *mut u8",
+    "Max_CTE_Length: *mut u8",
 ]
 
 [[commands.domains]]
@@ -6735,6 +8543,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_periodic_advertising_receive_enable"
+params = [
+    "Sync_Handle: u16",
+    "Enable: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_PERIODIC_ADVERTISING_RECEIVE_ENABLE"
+params = [
+    "Sync_Handle: u16",
+    "Enable: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.5.0"
 member = "Enable"
@@ -6784,6 +8608,24 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_periodic_advertising_sync_transfer"
+params = [
+    "Connection_Handle: u16",
+    "Service_Data: u16",
+    "Sync_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER"
+params = [
+    "Connection_Handle: u16",
+    "Service_Data: u16",
+    "Sync_Handle: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -6820,6 +8662,24 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_periodic_advertising_set_info_transfer"
+params = [
+    "Connection_Handle: u16",
+    "Service_Data: u16",
+    "Advertising_Handle: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_PERIODIC_ADVERTISING_SET_INFO_TRANSFER"
+params = [
+    "Connection_Handle: u16",
+    "Service_Data: u16",
+    "Advertising_Handle: u8",
 ]
 
 [[commands.domains]]
@@ -6860,6 +8720,28 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_periodic_advertising_sync_transfer_parameters"
+params = [
+    "Connection_Handle: u16",
+    "Mode: u8",
+    "Skip: u16",
+    "Sync_Timeout: u16",
+    "CTE_Type: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_PERIODIC_ADVERTISING_SYNC_TRANSFER_PARAMETERS"
+params = [
+    "Connection_Handle: u16",
+    "Mode: u8",
+    "Skip: u16",
+    "Sync_Timeout: u16",
+    "CTE_Type: u8",
 ]
 
 [[commands.domains]]
@@ -6923,6 +8805,26 @@ params = [
     "CTE_Type: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_default_periodic_advertising_sync_transfer_parameters"
+params = [
+    "Mode: u8",
+    "Skip: u16",
+    "Sync_Timeout: u16",
+    "CTE_Type: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_DEFAULT_PERIODIC_ADVERTISING_SYNC_TRANSFER_PARAMETERS"
+params = [
+    "Mode: u8",
+    "Skip: u16",
+    "Sync_Timeout: u16",
+    "CTE_Type: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -6993,6 +8895,22 @@ params = [
     "Key_Type: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_generate_dhkey_v2"
+params = [
+    "Remote_P256_Public_Key: *const u8",
+    "Key_Type: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_GENERATE_DHKEY_V2"
+params = [
+    "Remote_P256_Public_Key: *const u8",
+    "Key_Type: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Key_Type"
@@ -7026,6 +8944,26 @@ returns = [
     "Total_Num_LE_ACL_Data_Packets: u8",
     "ISO_Data_Packet_Length: u16",
     "Total_Num_ISO_Data_Packets: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_buffer_size_v2"
+params = [
+    "LE_ACL_Data_Packet_Length: *mut u16",
+    "Total_Num_LE_ACL_Data_Packets: *mut u8",
+    "ISO_Data_Packet_Length: *mut u16",
+    "Total_Num_ISO_Data_Packets: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_BUFFER_SIZE_V2"
+params = [
+    "LE_ACL_Data_Packet_Length: *mut u16",
+    "Total_Num_LE_ACL_Data_Packets: *mut u8",
+    "ISO_Data_Packet_Length: *mut u16",
+    "Total_Num_ISO_Data_Packets: *mut u8",
 ]
 
 [[commands.domains]]
@@ -7089,6 +9027,26 @@ returns = [
     "Packet_Sequence_Number: u16",
     "TX_Time_Stamp: u32",
     "Time_Offset: [u8; 3]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_iso_tx_sync"
+params = [
+    "Connection_Handle: u16",
+    "Packet_Sequence_Number: *mut u16",
+    "TX_Time_Stamp: *mut u32",
+    "Time_Offset: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_ISO_TX_SYNC"
+params = [
+    "Connection_Handle: u16",
+    "Packet_Sequence_Number: *mut u16",
+    "TX_Time_Stamp: *mut u32",
+    "Time_Offset: *mut u8",
 ]
 
 [[commands.domains]]
@@ -7160,6 +9118,42 @@ CIS_cfg_t = [
     "PHY_P_To_C: u8",
     "RTN_C_To_P: u8",
     "RTN_P_To_C: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_cig_parameters"
+params = [
+    "CIG_ID: u8",
+    "SDU_Interval_C_To_P: *const u8",
+    "SDU_Interval_P_To_C: *const u8",
+    "Worst_Case_SCA: u8",
+    "Packing: u8",
+    "Framing: u8",
+    "Max_Transport_Latency_C_To_P: u16",
+    "Max_Transport_Latency_P_To_C: u16",
+    "CIS_Count: u8",
+    "CIS_cfg: *const CIS_cfg_t",
+    "CIS_Count_Ret: *mut u8",
+    "Connection_Handle: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_CIG_PARAMETERS"
+params = [
+    "CIG_ID: u8",
+    "SDU_Interval_C_To_P: *const u8",
+    "SDU_Interval_P_To_C: *const u8",
+    "Worst_Case_SCA: u8",
+    "Packing: u8",
+    "Framing: u8",
+    "Max_Transport_Latency_C_To_P: u16",
+    "Max_Transport_Latency_P_To_C: u16",
+    "CIS_Count: u8",
+    "CIS_cfg: *const CIS_cfg_t",
+    "CIS_Count_Ret: *mut u8",
+    "Connection_Handle: *mut u16",
 ]
 
 [[commands.domains]]
@@ -7295,6 +9289,44 @@ CIS_tst_cfg_t = [
     "BN_P_To_C: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_cig_parameters_test"
+params = [
+    "CIG_ID: u8",
+    "SDU_Interval_C_To_P: *const u8",
+    "SDU_Interval_P_To_C: *const u8",
+    "FT_C_To_P: u8",
+    "FT_P_To_C: u8",
+    "ISO_Interval: u16",
+    "Worst_Case_SCA: u8",
+    "Packing: u8",
+    "Framing: u8",
+    "CIS_Count: u8",
+    "CIS_tst_cfg: *const CIS_tst_cfg_t",
+    "CIS_Count_Ret: *mut u8",
+    "Connection_Handle: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_CIG_PARAMETERS_TEST"
+params = [
+    "CIG_ID: u8",
+    "SDU_Interval_C_To_P: *const u8",
+    "SDU_Interval_P_To_C: *const u8",
+    "FT_C_To_P: u8",
+    "FT_P_To_C: u8",
+    "ISO_Interval: u16",
+    "Worst_Case_SCA: u8",
+    "Packing: u8",
+    "Framing: u8",
+    "CIS_Count: u8",
+    "CIS_tst_cfg: *const CIS_tst_cfg_t",
+    "CIS_Count_Ret: *mut u8",
+    "Connection_Handle: *mut u16",
+]
+
 [[commands.domains]]
 releases = "1.1.0..=1.10.0"
 member = "CIG_ID"
@@ -7401,6 +9433,22 @@ CIS_create_t = [
     "ACL_Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_create_cis"
+params = [
+    "CIS_Count: u8",
+    "CIS_create: *const CIS_create_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CREATE_CIS"
+params = [
+    "CIS_Count: u8",
+    "CIS_create: *const CIS_create_t",
+]
+
 [[commands.domains]]
 releases = "1.1.0..=1.6.1"
 member = "CIS_Count"
@@ -7435,6 +9483,16 @@ returns = [
     "CIG_ID: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_remove_cig"
+params = ["CIG_ID: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_REMOVE_CIG"
+params = ["CIG_ID: u8"]
+
 [[commands.domains]]
 releases = "1.1.0..=1.10.0"
 member = "CIG_ID"
@@ -7458,6 +9516,16 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.10.0"
 completion = "command-status"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_accept_cis_request"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ACCEPT_CIS_REQUEST"
 params = ["Connection_Handle: u16"]
 
 [[commands.domains]]
@@ -7490,6 +9558,22 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_reject_cis_request"
+params = [
+    "Connection_Handle: u16",
+    "Reason: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_REJECT_CIS_REQUEST"
+params = [
+    "Connection_Handle: u16",
+    "Reason: u8",
 ]
 
 [[commands.domains]]
@@ -7528,6 +9612,42 @@ params = [
     "Framing: u8",
     "Encryption: u8",
     "Broadcast_Code: [u8; 16]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_create_big"
+params = [
+    "BIG_Handle: u8",
+    "Advertising_Handle: u8",
+    "Num_BIS: u8",
+    "SDU_Interval: *const u8",
+    "Max_SDU: u16",
+    "Max_Transport_Latency: u16",
+    "RTN: u8",
+    "PHY: u8",
+    "Packing: u8",
+    "Framing: u8",
+    "Encryption: u8",
+    "Broadcast_Code: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CREATE_BIG"
+params = [
+    "BIG_Handle: u8",
+    "Advertising_Handle: u8",
+    "Num_BIS: u8",
+    "SDU_Interval: *const u8",
+    "Max_SDU: u16",
+    "Max_Transport_Latency: u16",
+    "RTN: u8",
+    "PHY: u8",
+    "Packing: u8",
+    "Framing: u8",
+    "Encryption: u8",
+    "Broadcast_Code: *const u8",
 ]
 
 [[commands.domains]]
@@ -7653,6 +9773,50 @@ params = [
     "PTO: u8",
     "Encryption: u8",
     "Broadcast_Code: [u8; 16]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_create_big_test"
+params = [
+    "BIG_Handle: u8",
+    "Advertising_Handle: u8",
+    "Num_BIS: u8",
+    "SDU_Interval: *const u8",
+    "ISO_Interval: u16",
+    "NSE: u8",
+    "Max_SDU: u16",
+    "Max_PDU: u16",
+    "PHY: u8",
+    "Packing: u8",
+    "Framing: u8",
+    "BN: u8",
+    "IRC: u8",
+    "PTO: u8",
+    "Encryption: u8",
+    "Broadcast_Code: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_CREATE_BIG_TEST"
+params = [
+    "BIG_Handle: u8",
+    "Advertising_Handle: u8",
+    "Num_BIS: u8",
+    "SDU_Interval: *const u8",
+    "ISO_Interval: u16",
+    "NSE: u8",
+    "Max_SDU: u16",
+    "Max_PDU: u16",
+    "PHY: u8",
+    "Packing: u8",
+    "Framing: u8",
+    "BN: u8",
+    "IRC: u8",
+    "PTO: u8",
+    "Encryption: u8",
+    "Broadcast_Code: *const u8",
 ]
 
 [[commands.domains]]
@@ -7792,6 +9956,22 @@ params = [
     "Reason: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_terminate_big"
+params = [
+    "BIG_Handle: u8",
+    "Reason: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_TERMINATE_BIG"
+params = [
+    "BIG_Handle: u8",
+    "Reason: u8",
+]
+
 [[commands.domains]]
 releases = "1.1.0..=1.10.0"
 member = "BIG_Handle"
@@ -7824,6 +10004,34 @@ params = [
     "BIG_Sync_Timeout: u16",
     "Num_BIS: u8",
     "BIS: [u8; Num_BIS] (capacity 231)",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_big_create_sync"
+params = [
+    "BIG_Handle: u8",
+    "Sync_Handle: u16",
+    "Encryption: u8",
+    "Broadcast_Code: *const u8",
+    "MSE: u8",
+    "BIG_Sync_Timeout: u16",
+    "Num_BIS: u8",
+    "BIS: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_BIG_CREATE_SYNC"
+params = [
+    "BIG_Handle: u8",
+    "Sync_Handle: u16",
+    "Encryption: u8",
+    "Broadcast_Code: *const u8",
+    "MSE: u8",
+    "BIG_Sync_Timeout: u16",
+    "Num_BIS: u8",
+    "BIS: *const u8",
 ]
 
 [[commands.domains]]
@@ -7900,6 +10108,16 @@ returns = [
     "BIG_Handle: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_big_terminate_sync"
+params = ["BIG_Handle: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_BIG_TERMINATE_SYNC"
+params = ["BIG_Handle: u8"]
+
 [[commands.domains]]
 releases = "1.1.0..=1.10.0"
 member = "BIG_Handle"
@@ -7923,6 +10141,16 @@ profiles = [
 [[commands.definitions]]
 releases = "1.1.0..=1.10.0"
 completion = "command-status"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "hci_le_request_peer_sca"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_REQUEST_PEER_SCA"
 params = ["Connection_Handle: u16"]
 
 [[commands.domains]]
@@ -7960,6 +10188,32 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_setup_iso_data_path"
+params = [
+    "Connection_Handle: u16",
+    "Data_Path_Direction: u8",
+    "Data_Path_ID: u8",
+    "Codec_ID: *const u8",
+    "Controller_Delay: *const u8",
+    "Codec_Configuration_Length: u8",
+    "Codec_Configuration: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SETUP_ISO_DATA_PATH"
+params = [
+    "Connection_Handle: u16",
+    "Data_Path_Direction: u8",
+    "Data_Path_ID: u8",
+    "Codec_ID: *const u8",
+    "Controller_Delay: *const u8",
+    "Codec_Configuration_Length: u8",
+    "Codec_Configuration: *const u8",
 ]
 
 [[commands.domains]]
@@ -8015,6 +10269,22 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_remove_iso_data_path"
+params = [
+    "Connection_Handle: u16",
+    "Data_Path_Direction: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_REMOVE_ISO_DATA_PATH"
+params = [
+    "Connection_Handle: u16",
+    "Data_Path_Direction: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -8063,6 +10333,22 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_iso_transmit_test"
+params = [
+    "Connection_Handle: u16",
+    "Payload_Type: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ISO_TRANSMIT_TEST"
+params = [
+    "Connection_Handle: u16",
+    "Payload_Type: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -8102,6 +10388,22 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_iso_receive_test"
+params = [
+    "Connection_Handle: u16",
+    "Payload_Type: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ISO_RECEIVE_TEST"
+params = [
+    "Connection_Handle: u16",
+    "Payload_Type: u8",
 ]
 
 [[commands.domains]]
@@ -8145,6 +10447,26 @@ returns = [
     "Failed_SDU_Count: u32",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_iso_read_test_counters"
+params = [
+    "Connection_Handle: u16",
+    "Received_SDU_Count: *mut u32",
+    "Missed_SDU_Count: *mut u32",
+    "Failed_SDU_Count: *mut u32",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ISO_READ_TEST_COUNTERS"
+params = [
+    "Connection_Handle: u16",
+    "Received_SDU_Count: *mut u32",
+    "Missed_SDU_Count: *mut u32",
+    "Failed_SDU_Count: *mut u32",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -8175,6 +10497,26 @@ returns = [
     "Received_SDU_Count: u32",
     "Missed_SDU_Count: u32",
     "Failed_SDU_Count: u32",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_iso_test_end"
+params = [
+    "Connection_Handle: u16",
+    "Received_SDU_Count: *mut u32",
+    "Missed_SDU_Count: *mut u32",
+    "Failed_SDU_Count: *mut u32",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ISO_TEST_END"
+params = [
+    "Connection_Handle: u16",
+    "Received_SDU_Count: *mut u32",
+    "Missed_SDU_Count: *mut u32",
+    "Failed_SDU_Count: *mut u32",
 ]
 
 [[commands.domains]]
@@ -8213,6 +10555,22 @@ params = [
     "Bit_Value: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_host_feature"
+params = [
+    "Bit_Number: u8",
+    "Bit_Value: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_HOST_FEATURE"
+params = [
+    "Bit_Number: u8",
+    "Bit_Value: u8",
+]
 
 [[commands.domains]]
 releases = "1.1.0..=1.10.0"
@@ -8258,6 +10616,34 @@ returns = [
     "Duplicate_Packets: u32",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_iso_link_quality"
+params = [
+    "Connection_Handle: u16",
+    "TX_UnACKed_Packets: *mut u32",
+    "TX_Flushed_Packets: *mut u32",
+    "TX_Last_Subevent_Packets: *mut u32",
+    "Retransmitted_Packets: *mut u32",
+    "CRC_Error_Packets: *mut u32",
+    "RX_Unreceived_Packets: *mut u32",
+    "Duplicate_Packets: *mut u32",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_ISO_LINK_QUALITY"
+params = [
+    "Connection_Handle: u16",
+    "TX_UnACKed_Packets: *mut u32",
+    "TX_Flushed_Packets: *mut u32",
+    "TX_Last_Subevent_Packets: *mut u32",
+    "Retransmitted_Packets: *mut u32",
+    "CRC_Error_Packets: *mut u32",
+    "RX_Unreceived_Packets: *mut u32",
+    "Duplicate_Packets: *mut u32",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -8299,6 +10685,26 @@ returns = [
     "PHY: u8",
     "Current_TX_Power_Level: u8",
     "Max_TX_Power_Level: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_enhanced_read_transmit_power_level"
+params = [
+    "Connection_Handle: u16",
+    "PHY: u8",
+    "Current_TX_Power_Level: *mut u8",
+    "Max_TX_Power_Level: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_ENHANCED_READ_TRANSMIT_POWER_LEVEL"
+params = [
+    "Connection_Handle: u16",
+    "PHY: u8",
+    "Current_TX_Power_Level: *mut u8",
+    "Max_TX_Power_Level: *mut u8",
 ]
 
 [[commands.domains]]
@@ -8362,6 +10768,22 @@ params = [
     "PHY: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_read_remote_transmit_power_level"
+params = [
+    "Connection_Handle: u16",
+    "PHY: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_READ_REMOTE_TRANSMIT_POWER_LEVEL"
+params = [
+    "Connection_Handle: u16",
+    "PHY: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -8416,6 +10838,30 @@ returns = [
     "Connection_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_path_loss_reporting_parameters"
+params = [
+    "Connection_Handle: u16",
+    "High_Threshold: u8",
+    "High_Hysteresis: u8",
+    "Low_Threshold: u8",
+    "Low_Hysteresis: u8",
+    "Min_Time_Spent: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_PATH_LOSS_REPORTING_PARAMETERS"
+params = [
+    "Connection_Handle: u16",
+    "High_Threshold: u8",
+    "High_Hysteresis: u8",
+    "Low_Threshold: u8",
+    "Low_Hysteresis: u8",
+    "Min_Time_Spent: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -8462,6 +10908,22 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_path_loss_reporting_enable"
+params = [
+    "Connection_Handle: u16",
+    "Enable: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_PATH_LOSS_REPORTING_ENABLE"
+params = [
+    "Connection_Handle: u16",
+    "Enable: u8",
 ]
 
 [[commands.domains]]
@@ -8511,6 +10973,24 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_set_transmit_power_reporting_enable"
+params = [
+    "Connection_Handle: u16",
+    "Local_Enable: u8",
+    "Remote_Enable: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_TRANSMIT_POWER_REPORTING_ENABLE"
+params = [
+    "Connection_Handle: u16",
+    "Local_Enable: u8",
+    "Remote_Enable: u8",
 ]
 
 [[commands.domains]]
@@ -8572,6 +11052,36 @@ params = [
     "TX_Power_Level: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "hci_le_transmitter_test_v4"
+params = [
+    "TX_Frequency: u8",
+    "Length_Of_Test_Data: u8",
+    "Packet_Payload: u8",
+    "PHY: u8",
+    "CTE_Length: u8",
+    "CTE_Type: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+    "TX_Power_Level: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_TRANSMITTER_TEST_V4"
+params = [
+    "TX_Frequency: u8",
+    "Length_Of_Test_Data: u8",
+    "Packet_Payload: u8",
+    "PHY: u8",
+    "CTE_Length: u8",
+    "CTE_Type: u8",
+    "Switching_Pattern_Length: u8",
+    "Antenna_IDs: *const u8",
+    "TX_Power_Level: u8",
+]
 
 [[commands.domains]]
 releases = "1.1.0..=1.6.1"
@@ -8724,6 +11234,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.3.1"
+symbol = "hci_le_set_data_related_address_changes"
+params = [
+    "Advertising_Handle: u8",
+    "Change_Reasons: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_DATA_RELATED_ADDRESS_CHANGES"
+params = [
+    "Advertising_Handle: u8",
+    "Change_Reasons: u8",
+]
+
 [[commands.domains]]
 releases = "1.3.1..=1.10.0"
 member = "Advertising_Handle"
@@ -8771,6 +11297,28 @@ params = [
     "Supervision_Timeout: u16",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.3.1"
+symbol = "hci_le_set_default_subrate"
+params = [
+    "Subrate_Min: u16",
+    "Subrate_Max: u16",
+    "Max_Latency: u16",
+    "Continuation_Number: u16",
+    "Supervision_Timeout: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SET_DEFAULT_SUBRATE"
+params = [
+    "Subrate_Min: u16",
+    "Subrate_Max: u16",
+    "Max_Latency: u16",
+    "Continuation_Number: u16",
+    "Supervision_Timeout: u16",
+]
 
 [[commands.domains]]
 releases = "1.3.1..=1.10.0"
@@ -8824,6 +11372,30 @@ profiles = [
 [[commands.definitions]]
 releases = "1.3.1..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "Subrate_Min: u16",
+    "Subrate_Max: u16",
+    "Max_Latency: u16",
+    "Continuation_Number: u16",
+    "Supervision_Timeout: u16",
+]
+
+[[commands.direct]]
+releases = "1.3.1"
+symbol = "hci_le_subrate_request"
+params = [
+    "Connection_Handle: u16",
+    "Subrate_Min: u16",
+    "Subrate_Max: u16",
+    "Max_Latency: u16",
+    "Continuation_Number: u16",
+    "Supervision_Timeout: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "HCI_LE_SUBRATE_REQUEST"
 params = [
     "Connection_Handle: u16",
     "Subrate_Min: u16",
@@ -8904,6 +11476,30 @@ params = [
 returns = [
     "Status: u8",
     "Selected_TX_Power: u8",
+]
+
+[[commands.direct]]
+releases = "1.5.0..=1.10.0"
+symbol = "HCI_LE_SET_EXTENDED_ADVERTISING_PARAMETERS_V2"
+params = [
+    "Advertising_Handle: u8",
+    "Adv_Event_Properties: u16",
+    "Primary_Adv_Interval_Min: *const u8",
+    "Primary_Adv_Interval_Max: *const u8",
+    "Primary_Adv_Channel_Map: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Adv_Filter_Policy: u8",
+    "Adv_TX_Power: u8",
+    "Primary_Adv_PHY: u8",
+    "Secondary_Adv_Max_Skip: u8",
+    "Secondary_Adv_PHY: u8",
+    "Adv_SID: u8",
+    "Scan_Req_Notification_Enable: u8",
+    "Primary_Adv_PHY_Options: u8",
+    "Secondary_Adv_PHY_Options: u8",
+    "Selected_TX_Power: *mut u8",
 ]
 
 [[commands.domains]]
@@ -9107,6 +11703,15 @@ returns = [
 [commands.definitions.params]
 unresolved = "Subevent_Param declares 252 elements, which its documentation calls the maximum size"
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_SET_PERIODIC_ADVERTISING_SUBEVENT_DATA"
+params = [
+    "Advertising_Handle: u8",
+    "Num_Subevents: u8",
+    "Subevent_Param: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Advertising_Handle"
@@ -9147,6 +11752,19 @@ params = [
 returns = [
     "Status: u8",
     "Sync_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_SET_PERIODIC_ADVERTISING_RESPONSE_DATA"
+params = [
+    "Sync_Handle: u16",
+    "Request_Event: u16",
+    "Request_Subevent: u8",
+    "Response_Subevent: u8",
+    "Response_Slot: u8",
+    "Response_Data_Length: u8",
+    "Response_Data: *const u8",
 ]
 
 [[commands.domains]]
@@ -9191,6 +11809,16 @@ params = [
 returns = [
     "Status: u8",
     "Sync_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_SET_PERIODIC_SYNC_SUBEVENT"
+params = [
+    "Sync_Handle: u16",
+    "Periodic_Advertising_Properties: u16",
+    "Num_Subevents: u8",
+    "Subevent: *const u8",
 ]
 
 [[commands.domains]]
@@ -9247,6 +11875,20 @@ Init_Param_Phy_t = [
     "Supervision_Timeout: u16",
     "Min_CE_Length: u16",
     "Max_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_EXTENDED_CREATE_CONNECTION_V2"
+params = [
+    "Advertising_Handle: u8",
+    "Subevent: u8",
+    "Initiator_Filter_Policy: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Initiating_PHYs: u8",
+    "Init_Param_Phy: *const Init_Param_Phy_t",
 ]
 
 [[commands.domains]]
@@ -9351,6 +11993,21 @@ returns = [
     "Advertising_Handle: u8",
 ]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_SET_PERIODIC_ADVERTISING_PARAMETERS_V2"
+params = [
+    "Advertising_Handle: u8",
+    "Periodic_Adv_Interval_Min: u16",
+    "Periodic_Adv_Interval_Max: u16",
+    "Periodic_Adv_Properties: u16",
+    "Num_Subevents: u8",
+    "Subevent_Interval: u8",
+    "Response_Slot_Delay: u8",
+    "Response_Slot_Spacing: u8",
+    "Num_Response_Slots: u8",
+]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Advertising_Handle"
@@ -9435,6 +12092,14 @@ returns = [
     "LE_Features: [u8; 248]",
 ]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_READ_ALL_LOCAL_SUPPORTED_FEATURES"
+params = [
+    "Max_Page: *mut u8",
+    "LE_Features: *mut u8",
+]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Max_Page"
@@ -9459,6 +12124,14 @@ profiles = [
 [[commands.definitions]]
 releases = "1.7.0..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "Pages_Requested: u8",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_READ_ALL_REMOTE_FEATURES"
 params = [
     "Connection_Handle: u16",
     "Pages_Requested: u8",
@@ -9515,6 +12188,32 @@ returns = [
     "T_PM_Times_Supported: u16",
     "T_SW_Time_Supported: u8",
     "TX_SNR_Capability: u8",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_READ_LOCAL_SUPPORTED_CAPABILITIES"
+params = [
+    "Num_Config_Supported: *mut u8",
+    "Max_Consecutive_Procedures_Supported: *mut u16",
+    "Num_Antennas_Supported: *mut u8",
+    "Max_Antenna_Paths_Supported: *mut u8",
+    "Roles_Supported: *mut u8",
+    "Optional_Modes_Supported: *mut u8",
+    "RTT_Capability: *mut u8",
+    "RTT_AA_Only_N: *mut u8",
+    "RTT_Sounding_N: *mut u8",
+    "RTT_Random_Payload_N: *mut u8",
+    "NADM_Sounding_Capability: *mut u16",
+    "NADM_Random_Capability: *mut u16",
+    "CS_SYNC_PHYs_Supported: *mut u8",
+    "Subfeatures_Supported: *mut u16",
+    "T_IP1_Times_Supported: *mut u16",
+    "T_IP2_Times_Supported: *mut u16",
+    "T_FCS_Times_Supported: *mut u16",
+    "T_PM_Times_Supported: *mut u16",
+    "T_SW_Time_Supported: *mut u8",
+    "TX_SNR_Capability: *mut u8",
 ]
 
 [[commands.domains]]
@@ -9723,6 +12422,11 @@ releases = "1.7.0..=1.10.0"
 completion = "command-status"
 params = ["Connection_Handle: u16"]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_READ_REMOTE_SUPPORTED_CAPABILITIES"
+params = ["Connection_Handle: u16"]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Connection_Handle"
@@ -9772,6 +12476,33 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_WRITE_CACHED_REMOTE_SUPPORTED_CAPABILITIES"
+params = [
+    "Connection_Handle: u16",
+    "Num_Config_Supported: u8",
+    "Max_Consecutive_Procedures_Supported: u16",
+    "Num_Antennas_Supported: u8",
+    "Max_Antenna_Paths_Supported: u8",
+    "Roles_Supported: u8",
+    "Modes_Supported: u8",
+    "RTT_Capability: u8",
+    "RTT_AA_Only_N: u8",
+    "RTT_Sounding_N: u8",
+    "RTT_Random_Payload_N: u8",
+    "NADM_Sounding_Capability: u16",
+    "NADM_Random_Capability: u16",
+    "CS_SYNC_PHYs_Supported: u8",
+    "Subfeatures_Supported: u16",
+    "T_IP1_Times_Supported: u16",
+    "T_IP2_Times_Supported: u16",
+    "T_FCS_Times_Supported: u16",
+    "T_PM_Times_Supported: u16",
+    "T_SW_Time_Supported: u8",
+    "TX_SNR_Capability: u8",
 ]
 
 [[commands.domains]]
@@ -9965,6 +12696,11 @@ releases = "1.7.0..=1.10.0"
 completion = "command-status"
 params = ["Connection_Handle: u16"]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_SECURITY_ENABLE"
+params = ["Connection_Handle: u16"]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Connection_Handle"
@@ -9997,6 +12733,16 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_SET_DEFAULT_SETTINGS"
+params = [
+    "Connection_Handle: u16",
+    "Role_Enable: u8",
+    "CS_SYNC_Antenna_Selection: u8",
+    "Max_TX_Power: u8",
 ]
 
 [[commands.domains]]
@@ -10046,6 +12792,11 @@ releases = "1.7.0..=1.10.0"
 completion = "command-status"
 params = ["Connection_Handle: u16"]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_READ_REMOTE_FAE_TABLE"
+params = ["Connection_Handle: u16"]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Connection_Handle"
@@ -10076,6 +12827,14 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_WRITE_CACHED_REMOTE_FAE_TABLE"
+params = [
+    "Connection_Handle: u16",
+    "Remote_FAE_Table: *const u8",
 ]
 
 [[commands.domains]]
@@ -10115,6 +12874,30 @@ params = [
     "RTT_Type: u8",
     "CS_SYNC_PHY: u8",
     "Channel_Map: [u8; 10]",
+    "Channel_Map_Repetition: u8",
+    "Channel_Selection_Type: u8",
+    "Ch3c_Shape: u8",
+    "Ch3c_Jump: u8",
+    "Reserved: u8",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_CREATE_CONFIG"
+params = [
+    "Connection_Handle: u16",
+    "Config_ID: u8",
+    "Create_Context: u8",
+    "Main_Mode_Type: u8",
+    "Sub_Mode_Type: u8",
+    "Min_Main_Mode_Steps: u8",
+    "Max_Main_Mode_Steps: u8",
+    "Main_Mode_Repetition: u8",
+    "Mode_0_Steps: u8",
+    "Role: u8",
+    "RTT_Type: u8",
+    "CS_SYNC_PHY: u8",
+    "Channel_Map: *const u8",
     "Channel_Map_Repetition: u8",
     "Channel_Selection_Type: u8",
     "Ch3c_Shape: u8",
@@ -10263,6 +13046,14 @@ params = [
     "Config_ID: u8",
 ]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_REMOVE_CONFIG"
+params = [
+    "Connection_Handle: u16",
+    "Config_ID: u8",
+]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Config_ID"
@@ -10293,6 +13084,11 @@ releases = "1.7.0..=1.10.0"
 completion = "command-complete"
 params = ["Channel_Classification: [u8; 10]"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_SET_CHANNEL_CLASSIFICATION"
+params = ["Channel_Classification: *const u8"]
 
 [[commands]]
 scope = "standard"
@@ -10331,6 +13127,26 @@ params = [
 returns = [
     "Status: u8",
     "Connection_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_SET_PROCEDURE_PARAMETERS"
+params = [
+    "Connection_Handle: u16",
+    "Config_ID: u8",
+    "Max_Procedure_Len: u16",
+    "Min_Procedure_Interval: u16",
+    "Max_Procedure_Interval: u16",
+    "Max_Procedure_Count: u16",
+    "Min_Subevent_Len: *const u8",
+    "Max_Subevent_Len: *const u8",
+    "Tone_Antenna_Config_Selection: u8",
+    "PHY: u8",
+    "Tx_Power_Delta: u8",
+    "Preferred_Peer_Antenna: u8",
+    "SNR_Control_Initiator: u8",
+    "SNR_Control_Reflector: u8",
 ]
 
 [[commands.domains]]
@@ -10459,6 +13275,15 @@ params = [
     "Enable: u8",
 ]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_PROCEDURE_ENABLE"
+params = [
+    "Connection_Handle: u16",
+    "Config_ID: u8",
+    "Enable: u8",
+]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Config_ID"
@@ -10524,6 +13349,38 @@ params = [
     "Override_Parameters_Data: [u8; Override_Parameters_Length] (capacity 225)",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_TEST"
+params = [
+    "Main_Mode_Type: u8",
+    "Sub_Mode_Type: u8",
+    "Main_Mode_Repetition: u8",
+    "Mode_0_Steps: u8",
+    "Role: u8",
+    "RTT_Type: u8",
+    "CS_SYNC_PHY: u8",
+    "CS_SYNC_Antenna_Selection: u8",
+    "Subevent_Len: *const u8",
+    "Subevent_Interval: u16",
+    "Max_Num_Subevents: u8",
+    "Transmit_Power_Level: u8",
+    "T_IP1_Time: u8",
+    "T_IP2_Time: u8",
+    "T_FCS_Time: u8",
+    "T_PM_Time: u8",
+    "T_SW_Time: u8",
+    "Tone_Antenna_Config_Selection: u8",
+    "Reserved: u8",
+    "SNR_Control_Initiator: u8",
+    "SNR_Control_Reflector: u8",
+    "DRBG_Nonce: u16",
+    "Channel_Map_Repetition: u8",
+    "Override_Config: u16",
+    "Override_Parameters_Length: u8",
+    "Override_Parameters_Data: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
@@ -10758,6 +13615,10 @@ releases = "1.7.0..=1.10.0"
 completion = "command-status"
 params = []
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CS_TEST_END"
+
 [[commands]]
 scope = "standard"
 opcode = "0x2098"
@@ -10784,6 +13645,17 @@ params = [
     "Timeout: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_ADD_DEVICE_TO_MONITORED_ADVERTISERS_LIST"
+params = [
+    "Address_Type: u8",
+    "Address: *const u8",
+    "RSSI_Threshold_Low: u8",
+    "RSSI_Threshold_High: u8",
+    "Timeout: u8",
+]
 
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
@@ -10832,6 +13704,14 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_REMOVE_DEVICE_FROM_MONITORED_ADVERTISERS_LIST"
+params = [
+    "Address_Type: u8",
+    "Address: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Address_Type"
@@ -10861,6 +13741,10 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_CLEAR_MONITORED_ADVERTISERS_LIST"
+
 [[commands]]
 scope = "standard"
 opcode = "0x209B"
@@ -10884,6 +13768,11 @@ returns = [
     "Status: u8",
     "Number: u8",
 ]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_READ_MONITORED_ADVERTISERS_LIST_SIZE"
+params = ["Number: *mut u8"]
 
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
@@ -10912,6 +13801,11 @@ completion = "command-complete"
 params = ["Enable: u8"]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_ENABLE_MONITORING_ADVERTISERS"
+params = ["Enable: u8"]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Enable"
@@ -10938,6 +13832,17 @@ profiles = [
 [[commands.definitions]]
 releases = "1.7.0..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "Frame_Space_Min: u16",
+    "Frame_Space_Max: u16",
+    "PHYS: u8",
+    "Spacing_Types: u16",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "HCI_LE_FRAME_SPACE_UPDATE"
 params = [
     "Connection_Handle: u16",
     "Frame_Space_Min: u16",
@@ -11018,6 +13923,16 @@ returns = [
     "Build_Number: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_get_fw_build_number"
+params = ["Build_Number: *mut u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.6.1"
+symbol = "ACI_HAL_GET_FW_BUILD_NUMBER"
+params = ["Build_Number: *mut u16"]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFC0C"
@@ -11065,6 +13980,24 @@ params = [
     "Value: [u8; Length] (capacity 253)",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_write_config_data"
+params = [
+    "Offset: u8",
+    "Length: u8",
+    "Value: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_WRITE_CONFIG_DATA"
+params = [
+    "Offset: u8",
+    "Length: u8",
+    "Value: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -11226,6 +14159,24 @@ returns = [
     "Data: [u8; Data_Length] (capacity 250)",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_read_config_data"
+params = [
+    "Offset: u8",
+    "Data_Length: *mut u8",
+    "Data: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_READ_CONFIG_DATA"
+params = [
+    "Offset: u8",
+    "Data_Length: *mut u8",
+    "Data: *mut u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Offset"
@@ -11337,6 +14288,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_set_tx_power_level"
+params = [
+    "En_High_Power: u8",
+    "PA_Level: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_SET_TX_POWER_LEVEL"
+params = [
+    "En_High_Power: u8",
+    "PA_Level: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "En_High_Power"
@@ -11397,6 +14364,16 @@ returns = [
     "Number_Of_Packets: u32",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_le_tx_test_packet_number"
+params = ["Number_Of_Packets: *mut u32"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_LE_TX_TEST_PACKET_NUMBER"
+params = ["Number_Of_Packets: *mut u32"]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFC15"
@@ -11443,6 +14420,22 @@ params = [
     "Freq_offset: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_tone_start"
+params = [
+    "RF_Channel: u8",
+    "Freq_offset: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_TONE_START"
+params = [
+    "RF_Channel: u8",
+    "Freq_offset: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -11498,6 +14491,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_tone_stop"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_TONE_STOP"
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFC18"
@@ -11541,6 +14542,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Radio_Activity_Mask: u16"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_set_radio_activity_mask"
+params = ["Radio_Activity_Mask: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_SET_RADIO_ACTIVITY_MASK"
+params = ["Radio_Activity_Mask: u16"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.5.0"
@@ -11626,6 +14637,14 @@ returns = [
     "Max_Free_Slot: u32",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.1.1"
+symbol = "aci_hal_get_anchor_period"
+params = [
+    "Anchor_Period: *mut u32",
+    "Max_Free_Slot: *mut u32",
+]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFC1A"
@@ -11653,6 +14672,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Event_Mask: u32"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_set_event_mask"
+params = ["Event_Mask: u32"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_SET_EVENT_MASK"
+params = ["Event_Mask: u32"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.4.1"
@@ -11747,6 +14776,22 @@ returns = [
     "Link_Connection_Handle: [u16; 22]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_get_link_status_v2"
+params = [
+    "Link_Status: *mut u8",
+    "Link_Connection_Handle: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_GET_LINK_STATUS_V2"
+params = [
+    "Link_Status: *mut u8",
+    "Link_Connection_Handle: *mut u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Link_Status"
@@ -11810,6 +14855,15 @@ returns = [
     "Allocated_MBlocks: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_hal_get_pm_debug_info"
+params = [
+    "Allocated_For_TX: *mut u8",
+    "Allocated_For_RX: *mut u8",
+    "Allocated_MBlocks: *mut u8",
+]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFC1D"
@@ -11831,6 +14885,24 @@ returns = [
     "Allocated_For_TX: u16",
     "Allocated_For_RX: u16",
     "Allocated_MBlocks: u16",
+]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_hal_get_pm_debug_info_v2"
+params = [
+    "Allocated_For_TX: *mut u16",
+    "Allocated_For_RX: *mut u16",
+    "Allocated_MBlocks: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.6.1"
+symbol = "ACI_HAL_GET_PM_DEBUG_INFO_V2"
+params = [
+    "Allocated_For_TX: *mut u16",
+    "Allocated_For_RX: *mut u16",
+    "Allocated_MBlocks: *mut u16",
 ]
 
 [[commands]]
@@ -11881,6 +14953,21 @@ completion = "command-complete"
 params = ["Enable: u8"]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_hal_set_slave_latency"
+params = ["Enable: u8"]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_hal_set_peripheral_latency"
+params = ["Enable: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_SET_PERIPHERAL_LATENCY"
+params = ["Enable: u8"]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Enable"
@@ -11922,6 +15009,26 @@ params = [
     "Trigger_Source: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_set_sync_event_config"
+params = [
+    "Group_Id: u8",
+    "Enable_Sync: u8",
+    "Enable_Cb_Trigger: u8",
+    "Trigger_Source: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_SET_SYNC_EVENT_CONFIG"
+params = [
+    "Group_Id: u8",
+    "Enable_Sync: u8",
+    "Enable_Cb_Trigger: u8",
+    "Trigger_Source: u8",
+]
 
 [[commands.domains]]
 releases = "1.8.0..=1.10.0"
@@ -11993,6 +15100,16 @@ returns = [
     "RSSI: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_read_rssi"
+params = ["RSSI: *mut u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_READ_RSSI"
+params = ["RSSI: *mut u8"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "RSSI"
@@ -12023,6 +15140,24 @@ params = [
     "Pattern: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_hal_continuous_tx_start"
+params = [
+    "RF_Channel: u8",
+    "PHY: u8",
+    "Pattern: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_CONTINUOUS_TX_START"
+params = [
+    "RF_Channel: u8",
+    "PHY: u8",
+    "Pattern: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -12086,6 +15221,19 @@ returns = [
     "Out_Data: [u8; Out_Data_Length] (capacity 249)",
 ]
 
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_HAL_EAD_ENCRYPT_DECRYPT"
+params = [
+    "Mode: u8",
+    "Key: *const u8",
+    "IV: *const u8",
+    "In_Data_Length: u16",
+    "In_Data: *const u8",
+    "Out_Data_Length: *mut u16",
+    "Out_Data: *mut u8",
+]
+
 [[commands.domains]]
 releases = "1.4.0..=1.10.0"
 member = "Mode"
@@ -12117,6 +15265,11 @@ releases = "1.10.0"
 completion = "command-complete"
 params = ["Enable: u8"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.10.0"
+symbol = "ACI_HAL_PTA_ENABLE"
+params = ["Enable: u8"]
 
 [[commands.domains]]
 releases = "1.10.0"
@@ -12156,6 +15309,18 @@ params = [
     "Limit_Timeout: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.10.0"
+symbol = "ACI_HAL_PTA_SET_PRIORITY"
+params = [
+    "Mode: u8",
+    "Handle: u16",
+    "Priority: u32",
+    "Priority_Mask: u32",
+    "Slots_Number: u8",
+    "Limit_Timeout: u8",
+]
 
 [[commands.domains]]
 releases = "1.10.0"
@@ -12226,6 +15391,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_set_non_discoverable"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_NON_DISCOVERABLE"
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFC82"
@@ -12280,6 +15453,57 @@ params = [
     "Local_Name: [u8; Local_Name_Length] (capacity 242)",
     "Service_Uuid_length: u8",
     "Service_Uuid_List: [u8; Service_Uuid_length] (capacity 242)",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_gap_set_limited_discoverable"
+params = [
+    "Advertising_Type: u8",
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Own_Address_Type: u8",
+    "Advertising_Filter_Policy: u8",
+    "Local_Name_Length: u8",
+    "Local_Name: *const u8",
+    "Service_Uuid_length: u8",
+    "Service_Uuid_List: *const u8",
+    "Slave_Conn_Interval_Min: u16",
+    "Slave_Conn_Interval_Max: u16",
+]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_gap_set_limited_discoverable"
+params = [
+    "Advertising_Type: u8",
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Own_Address_Type: u8",
+    "Advertising_Filter_Policy: u8",
+    "Local_Name_Length: u8",
+    "Local_Name: *const u8",
+    "Service_Uuid_length: u8",
+    "Service_Uuid_List: *const u8",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_LIMITED_DISCOVERABLE"
+params = [
+    "Advertising_Type: u8",
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Own_Address_Type: u8",
+    "Advertising_Filter_Policy: u8",
+    "Local_Name_Length: u8",
+    "Local_Name: *const u8",
+    "Service_Uuid_length: u8",
+    "Service_Uuid_List: *const u8",
     "Conn_Interval_Min: u16",
     "Conn_Interval_Max: u16",
 ]
@@ -12415,6 +15639,57 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_gap_set_discoverable"
+params = [
+    "Advertising_Type: u8",
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Own_Address_Type: u8",
+    "Advertising_Filter_Policy: u8",
+    "Local_Name_Length: u8",
+    "Local_Name: *const u8",
+    "Service_Uuid_length: u8",
+    "Service_Uuid_List: *const u8",
+    "Slave_Conn_Interval_Min: u16",
+    "Slave_Conn_Interval_Max: u16",
+]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_gap_set_discoverable"
+params = [
+    "Advertising_Type: u8",
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Own_Address_Type: u8",
+    "Advertising_Filter_Policy: u8",
+    "Local_Name_Length: u8",
+    "Local_Name: *const u8",
+    "Service_Uuid_length: u8",
+    "Service_Uuid_List: *const u8",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_DISCOVERABLE"
+params = [
+    "Advertising_Type: u8",
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Own_Address_Type: u8",
+    "Advertising_Filter_Policy: u8",
+    "Local_Name_Length: u8",
+    "Local_Name: *const u8",
+    "Service_Uuid_length: u8",
+    "Service_Uuid_List: *const u8",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Interval_Max"
@@ -12523,6 +15798,30 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_set_direct_connectable"
+params = [
+    "Own_Address_Type: u8",
+    "Directed_Advertising_Type: u8",
+    "Direct_Address_Type: u8",
+    "Direct_Address: *const u8",
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_DIRECT_CONNECTABLE"
+params = [
+    "Own_Address_Type: u8",
+    "Directed_Advertising_Type: u8",
+    "Direct_Address_Type: u8",
+    "Direct_Address: *const u8",
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Interval_Max"
@@ -12596,6 +15895,16 @@ completion = "command-complete"
 params = ["IO_Capability: u8"]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_set_io_capability"
+params = ["IO_Capability: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_IO_CAPABILITY"
+params = ["IO_Capability: u8"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "IO_Capability"
@@ -12646,6 +15955,36 @@ params = [
     "Identity_Address_Type: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_set_authentication_requirement"
+params = [
+    "Bonding_Mode: u8",
+    "MITM_Mode: u8",
+    "SC_Support: u8",
+    "KeyPress_Notification_Support: u8",
+    "Min_Encryption_Key_Size: u8",
+    "Max_Encryption_Key_Size: u8",
+    "Use_Fixed_Pin: u8",
+    "Fixed_Pin: u32",
+    "Identity_Address_Type: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_AUTHENTICATION_REQUIREMENT"
+params = [
+    "Bonding_Mode: u8",
+    "MITM_Mode: u8",
+    "SC_Support: u8",
+    "KeyPress_Notification_Support: u8",
+    "Min_Encryption_Key_Size: u8",
+    "Max_Encryption_Key_Size: u8",
+    "Use_Fixed_Pin: u8",
+    "Fixed_Pin: u32",
+    "Identity_Address_Type: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -12751,6 +16090,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_set_authorization_requirement"
+params = [
+    "Connection_Handle: u16",
+    "Authorization_Enable: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_AUTHORIZATION_REQUIREMENT"
+params = [
+    "Connection_Handle: u16",
+    "Authorization_Enable: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Authorization_Enable"
@@ -12797,6 +16152,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_pass_key_resp"
+params = [
+    "Connection_Handle: u16",
+    "Pass_Key: u32",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_PASS_KEY_RESP"
+params = [
+    "Connection_Handle: u16",
+    "Pass_Key: u32",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -12839,6 +16210,22 @@ params = [
     "Authorize: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_authorization_resp"
+params = [
+    "Connection_Handle: u16",
+    "Authorize: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_AUTHORIZATION_RESP"
+params = [
+    "Connection_Handle: u16",
+    "Authorize: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -12892,6 +16279,30 @@ returns = [
     "Appearance_Char_Handle: u16",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_init"
+params = [
+    "Role: u8",
+    "privacy_enabled: u8",
+    "device_name_char_len: u8",
+    "Service_Handle: *mut u16",
+    "Dev_Name_Char_Handle: *mut u16",
+    "Appearance_Char_Handle: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_INIT"
+params = [
+    "Role: u8",
+    "privacy_enabled: u8",
+    "device_name_char_len: u8",
+    "Service_Handle: *mut u16",
+    "Dev_Name_Char_Handle: *mut u16",
+    "Appearance_Char_Handle: *mut u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Role"
@@ -12942,6 +16353,22 @@ params = [
     "Own_Address_Type: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_set_non_connectable"
+params = [
+    "Advertising_Event_Type: u8",
+    "Own_Address_Type: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_NON_CONNECTABLE"
+params = [
+    "Advertising_Event_Type: u8",
+    "Own_Address_Type: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -12995,6 +16422,26 @@ params = [
     "Adv_Filter_Policy: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_set_undirected_connectable"
+params = [
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Own_Address_Type: u8",
+    "Adv_Filter_Policy: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_UNDIRECTED_CONNECTABLE"
+params = [
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Own_Address_Type: u8",
+    "Adv_Filter_Policy: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -13066,6 +16513,21 @@ releases = "1.0.0..=1.10.0"
 completion = "command-status"
 params = ["Connection_Handle: u16"]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_gap_slave_security_req"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_gap_peripheral_security_req"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_PERIPHERAL_SECURITY_REQ"
+params = ["Connection_Handle: u16"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -13104,6 +16566,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_update_adv_data"
+params = [
+    "AdvDataLen: u8",
+    "AdvData: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_UPDATE_ADV_DATA"
+params = [
+    "AdvDataLen: u8",
+    "AdvData: *const u8",
+]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFC8F"
@@ -13133,6 +16611,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["ADType: u8"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_delete_ad_type"
+params = ["ADType: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_DELETE_AD_TYPE"
+params = ["ADType: u8"]
 
 [[commands]]
 scope = "vendor"
@@ -13166,6 +16654,24 @@ returns = [
     "Status: u8",
     "Security_Mode: u8",
     "Security_Level: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_get_security_level"
+params = [
+    "Connection_Handle: u16",
+    "Security_Mode: *mut u8",
+    "Security_Level: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_GET_SECURITY_LEVEL"
+params = [
+    "Connection_Handle: u16",
+    "Security_Mode: *mut u8",
+    "Security_Level: *mut u8",
 ]
 
 [[commands.domains]]
@@ -13228,6 +16734,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["GAP_Evt_Mask: u16"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_set_event_mask"
+params = ["GAP_Evt_Mask: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_EVENT_MASK"
+params = ["GAP_Evt_Mask: u16"]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -13316,6 +16832,18 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_gap_configure_whitelist"
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_gap_configure_filter_accept_list"
+
+[[commands.direct]]
+releases = "1.4.0..=1.9.0"
+symbol = "ACI_GAP_CONFIGURE_FILTER_ACCEPT_LIST"
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFC93"
@@ -13343,6 +16871,22 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "Reason: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_terminate"
+params = [
+    "Connection_Handle: u16",
+    "Reason: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_TERMINATE"
 params = [
     "Connection_Handle: u16",
     "Reason: u8",
@@ -13395,6 +16939,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_clear_security_db"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_CLEAR_SECURITY_DB"
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFC95"
@@ -13424,6 +16976,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Connection_Handle: u16"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_allow_rebond"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ALLOW_REBOND"
+params = ["Connection_Handle: u16"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -13456,6 +17018,26 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.9.0"
 completion = "command-status"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Filter_Duplicates: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_start_limited_discovery_proc"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Filter_Duplicates: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.9.0"
+symbol = "ACI_GAP_START_LIMITED_DISCOVERY_PROC"
 params = [
     "LE_Scan_Interval: u16",
     "LE_Scan_Window: u16",
@@ -13519,6 +17101,26 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.9.0"
 completion = "command-status"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Filter_Duplicates: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_start_general_discovery_proc"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Filter_Duplicates: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.9.0"
+symbol = "ACI_GAP_START_GENERAL_DISCOVERY_PROC"
 params = [
     "LE_Scan_Interval: u16",
     "LE_Scan_Window: u16",
@@ -13645,6 +17247,57 @@ Peer_Entry_t = [
     "Peer_Address: [u8; 6]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_gap_start_auto_connection_establish_proc"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+    "Num_of_Whitelist_Entries: u8",
+    "Whitelist_Entry: *const Whitelist_Entry_t",
+]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_gap_start_auto_connection_establish_proc"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+    "Num_of_Peer_Entries: u8",
+    "Peer_Entry: *const Peer_Entry_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_START_AUTO_CONNECTION_ESTABLISH_PROC"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+    "Num_of_Peer_Entries: u8",
+    "Peer_Entry: *const Peer_Entry_t",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Conn_Interval_Max"
@@ -13753,6 +17406,30 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.9.0"
 completion = "command-status"
+params = [
+    "LE_Scan_Type: u8",
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Scanning_Filter_Policy: u8",
+    "Filter_Duplicates: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_start_general_connection_establish_proc"
+params = [
+    "LE_Scan_Type: u8",
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Scanning_Filter_Policy: u8",
+    "Filter_Duplicates: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.9.0"
+symbol = "ACI_GAP_START_GENERAL_CONNECTION_ESTABLISH_PROC"
 params = [
     "LE_Scan_Type: u8",
     "LE_Scan_Interval: u16",
@@ -13909,6 +17586,48 @@ Peer_Entry_t = [
     "Peer_Address: [u8; 6]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_gap_start_selective_connection_establish_proc"
+params = [
+    "LE_Scan_Type: u8",
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Scanning_Filter_Policy: u8",
+    "Filter_Duplicates: u8",
+    "Num_of_Whitelist_Entries: u8",
+    "Whitelist_Entry: *const Whitelist_Entry_t",
+]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_gap_start_selective_connection_establish_proc"
+params = [
+    "LE_Scan_Type: u8",
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Scanning_Filter_Policy: u8",
+    "Filter_Duplicates: u8",
+    "Num_of_Peer_Entries: u8",
+    "Peer_Entry: *const Peer_Entry_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.9.0"
+symbol = "ACI_GAP_START_SELECTIVE_CONNECTION_ESTABLISH_PROC"
+params = [
+    "LE_Scan_Type: u8",
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Own_Address_Type: u8",
+    "Scanning_Filter_Policy: u8",
+    "Filter_Duplicates: u8",
+    "Num_of_Peer_Entries: u8",
+    "Peer_Entry: *const Peer_Entry_t",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.9.0"
 member = "Filter_Duplicates"
@@ -14024,6 +17743,40 @@ params = [
     "LE_Scan_Window: u16",
     "Peer_Address_Type: u8",
     "Peer_Address: [u8; 6]",
+    "Own_Address_Type: u8",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_create_connection"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Own_Address_Type: u8",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_CREATE_CONNECTION"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
     "Own_Address_Type: u8",
     "Conn_Interval_Min: u16",
     "Conn_Interval_Max: u16",
@@ -14152,6 +17905,16 @@ completion = "command-complete"
 params = ["Procedure_Code: u8"]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_terminate_gap_proc"
+params = ["Procedure_Code: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_TERMINATE_GAP_PROC"
+params = ["Procedure_Code: u8"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.9.0"
 member = "Procedure_Code"
@@ -14213,6 +17976,32 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_start_connection_update"
+params = [
+    "Connection_Handle: u16",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Conn_Latency: u16",
+    "Supervision_Timeout: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_START_CONNECTION_UPDATE"
 params = [
     "Connection_Handle: u16",
     "Conn_Interval_Min: u16",
@@ -14294,6 +18083,22 @@ params = [
     "Force_Rebond: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_send_pairing_req"
+params = [
+    "Connection_Handle: u16",
+    "Force_Rebond: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SEND_PAIRING_REQ"
+params = [
+    "Connection_Handle: u16",
+    "Force_Rebond: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -14337,6 +18142,22 @@ params = ["Address: [u8; 6]"]
 returns = [
     "Status: u8",
     "Actual_Address: [u8; 6]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_resolve_private_addr"
+params = [
+    "Address: *const u8",
+    "Actual_Address: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.5.0"
+symbol = "ACI_GAP_RESOLVE_PRIVATE_ADDR"
+params = [
+    "Address: *const u8",
+    "Actual_Address: *mut u8",
 ]
 
 [[commands]]
@@ -14404,6 +18225,48 @@ Peer_Entry_t = [
     "Peer_Address: [u8; 6]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_gap_set_broadcast_mode"
+params = [
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Advertising_Type: u8",
+    "Own_Address_Type: u8",
+    "Adv_Data_Length: u8",
+    "Adv_Data: *const u8",
+    "Num_of_Whitelist_Entries: u8",
+    "Whitelist_Entry: *const Whitelist_Entry_t",
+]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_gap_set_broadcast_mode"
+params = [
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Advertising_Type: u8",
+    "Own_Address_Type: u8",
+    "Adv_Data_Length: u8",
+    "Adv_Data: *const u8",
+    "Num_of_Peer_Entries: u8",
+    "Peer_Entry: *const Peer_Entry_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_BROADCAST_MODE"
+params = [
+    "Advertising_Interval_Min: u16",
+    "Advertising_Interval_Max: u16",
+    "Advertising_Type: u8",
+    "Own_Address_Type: u8",
+    "Adv_Data_Length: u8",
+    "Adv_Data: *const u8",
+    "Num_of_Peer_Entries: u8",
+    "Peer_Entry: *const Peer_Entry_t",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Interval_Max"
@@ -14460,6 +18323,30 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.9.0"
 completion = "command-status"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "LE_Scan_Type: u8",
+    "Own_Address_Type: u8",
+    "Filter_Duplicates: u8",
+    "Scanning_Filter_Policy: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_start_observation_proc"
+params = [
+    "LE_Scan_Interval: u16",
+    "LE_Scan_Window: u16",
+    "LE_Scan_Type: u8",
+    "Own_Address_Type: u8",
+    "Filter_Duplicates: u8",
+    "Scanning_Filter_Policy: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.9.0"
+symbol = "ACI_GAP_START_OBSERVATION_PROC"
 params = [
     "LE_Scan_Interval: u16",
     "LE_Scan_Window: u16",
@@ -14593,6 +18480,22 @@ Bonded_Device_Entry_t = [
     "Address: [u8; 6]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_get_bonded_devices"
+params = [
+    "Num_of_Addresses: *mut u8",
+    "Bonded_Device_Entry: *mut Bonded_Device_Entry_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_GET_BONDED_DEVICES"
+params = [
+    "Num_of_Addresses: *mut u8",
+    "Bonded_Device_Entry: *mut Bonded_Device_Entry_t",
+]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFCA4"
@@ -14643,6 +18546,32 @@ returns = [
     "Id_Address: [u8; 6]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_is_device_bonded"
+params = [
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.5.0"
+symbol = "ACI_GAP_IS_DEVICE_BONDED"
+params = [
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.6.0..=1.10.0"
+symbol = "ACI_GAP_CHECK_BONDED_DEVICE"
+params = [
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Id_Address_Type: *mut u8",
+    "Id_Address: *mut u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.4.1"
 member = "Peer_Address_Type"
@@ -14691,6 +18620,22 @@ params = [
     "Confirm_Yes_No: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_numeric_comparison_value_confirm_yesno"
+params = [
+    "Connection_Handle: u16",
+    "Confirm_Yes_No: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_NUMERIC_COMPARISON_VALUE_CONFIRM_YESNO"
+params = [
+    "Connection_Handle: u16",
+    "Confirm_Yes_No: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -14746,6 +18691,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_passkey_input"
+params = [
+    "Connection_Handle: u16",
+    "Input_Type: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_PASSKEY_INPUT"
+params = [
+    "Connection_Handle: u16",
+    "Input_Type: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -14797,6 +18758,28 @@ returns = [
     "OOB_Data_Type: u8",
     "OOB_Data_Len: u8",
     "OOB_Data: [u8; 16]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_get_oob_data"
+params = [
+    "OOB_Data_Type: u8",
+    "Address_Type: *mut u8",
+    "Address: *mut u8",
+    "OOB_Data_Len: *mut u8",
+    "OOB_Data: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_GET_OOB_DATA"
+params = [
+    "OOB_Data_Type: u8",
+    "Address_Type: *mut u8",
+    "Address: *mut u8",
+    "OOB_Data_Len: *mut u8",
+    "OOB_Data: *mut u8",
 ]
 
 [[commands.domains]]
@@ -14868,6 +18851,30 @@ params = [
     "OOB_Data: [u8; 16]",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_set_oob_data"
+params = [
+    "Device_Type: u8",
+    "Address_Type: u8",
+    "Address: *const u8",
+    "OOB_Data_Type: u8",
+    "OOB_Data_Len: u8",
+    "OOB_Data: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_SET_OOB_DATA"
+params = [
+    "Device_Type: u8",
+    "Address_Type: u8",
+    "Address: *const u8",
+    "OOB_Data_Type: u8",
+    "OOB_Data_Len: u8",
+    "OOB_Data: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -14975,6 +18982,33 @@ Identity_Entry_t = [
     "Peer_Identity_Address: [u8; 6]",
 ]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_gap_add_devices_to_resolving_list"
+params = [
+    "Num_of_Resolving_list_Entries: u8",
+    "Whitelist_Identity_Entry: *const Whitelist_Identity_Entry_t",
+    "Clear_Resolving_List: u8",
+]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_gap_add_devices_to_resolving_list"
+params = [
+    "Num_of_Resolving_list_Entries: u8",
+    "Identity_Entry: *const Identity_Entry_t",
+    "Clear_Resolving_List: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.6.1"
+symbol = "ACI_GAP_ADD_DEVICES_TO_RESOLVING_LIST"
+params = [
+    "Num_of_Resolving_list_Entries: u8",
+    "Identity_Entry: *const Identity_Entry_t",
+    "Clear_Resolving_List: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.6.1"
 member = "Clear_Resolving_List"
@@ -15015,6 +19049,22 @@ params = [
     "Peer_Identity_Address: [u8; 6]",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_remove_bonded_device"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_REMOVE_BONDED_DEVICE"
+params = [
+    "Peer_Identity_Address_Type: u8",
+    "Peer_Identity_Address: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -15062,6 +19112,24 @@ returns = ["Status: u8"]
 List_Entry_t = [
     "Address_Type: u8",
     "Address: [u8; 6]",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_add_devices_to_list"
+params = [
+    "Num_of_List_Entries: u8",
+    "List_Entry: *const List_Entry_t",
+    "Mode: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADD_DEVICES_TO_LIST"
+params = [
+    "Num_of_List_Entries: u8",
+    "List_Entry: *const List_Entry_t",
+    "Mode: u8",
 ]
 
 [[commands.domains]]
@@ -15132,6 +19200,14 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.5.0..=1.10.0"
+symbol = "ACI_GAP_PAIRING_REQUEST_REPLY"
+params = [
+    "Connection_Handle: u16",
+    "Accept: u8",
+]
+
 [[commands.domains]]
 releases = "1.5.0..=1.10.0"
 member = "Accept"
@@ -15185,6 +19261,48 @@ params = [
     "Scan_Req_Notification_Enable: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_adv_set_configuration"
+params = [
+    "Adv_Mode: u8",
+    "Advertising_Handle: u8",
+    "Adv_Event_Properties: u16",
+    "Primary_Adv_Interval_Min: u32",
+    "Primary_Adv_Interval_Max: u32",
+    "Primary_Adv_Channel_Map: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Adv_Filter_Policy: u8",
+    "Adv_TX_Power: u8",
+    "Secondary_Adv_Max_Skip: u8",
+    "Secondary_Adv_PHY: u8",
+    "Adv_SID: u8",
+    "Scan_Req_Notification_Enable: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADV_SET_CONFIGURATION"
+params = [
+    "Adv_Mode: u8",
+    "Advertising_Handle: u8",
+    "Adv_Event_Properties: u16",
+    "Primary_Adv_Interval_Min: u32",
+    "Primary_Adv_Interval_Max: u32",
+    "Primary_Adv_Channel_Map: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Adv_Filter_Policy: u8",
+    "Adv_TX_Power: u8",
+    "Secondary_Adv_Max_Skip: u8",
+    "Secondary_Adv_PHY: u8",
+    "Adv_SID: u8",
+    "Scan_Req_Notification_Enable: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -15389,6 +19507,24 @@ Adv_Set_t = [
     "Max_Extended_Advertising_Events: u8",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_adv_set_enable"
+params = [
+    "Enable: u8",
+    "Num_Sets: u8",
+    "Adv_Set: *const Adv_Set_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADV_SET_ENABLE"
+params = [
+    "Enable: u8",
+    "Num_Sets: u8",
+    "Adv_Set: *const Adv_Set_t",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Enable"
@@ -15435,6 +19571,28 @@ params = [
     "Advertising_Data: [u8; Advertising_Data_Length] (capacity 251)",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_adv_set_adv_data"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Fragment_Preference: u8",
+    "Advertising_Data_Length: u8",
+    "Advertising_Data: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADV_SET_ADV_DATA"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Fragment_Preference: u8",
+    "Advertising_Data_Length: u8",
+    "Advertising_Data: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -15491,6 +19649,28 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_adv_set_scan_resp_data"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Fragment_Preference: u8",
+    "Scan_Response_Data_Length: u8",
+    "Scan_Response_Data: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADV_SET_SCAN_RESP_DATA"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Fragment_Preference: u8",
+    "Scan_Response_Data_Length: u8",
+    "Scan_Response_Data: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Handle"
@@ -15539,6 +19719,16 @@ completion = "command-complete"
 params = ["Advertising_Handle: u8"]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_adv_remove_set"
+params = ["Advertising_Handle: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADV_REMOVE_SET"
+params = ["Advertising_Handle: u8"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Advertising_Handle"
@@ -15569,6 +19759,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_adv_clear_sets"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADV_CLEAR_SETS"
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFCC6"
@@ -15596,6 +19794,22 @@ params = [
     "Random_Address: [u8; 6]",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gap_adv_set_random_address"
+params = [
+    "Advertising_Handle: u8",
+    "Random_Address: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADV_SET_RANDOM_ADDRESS"
+params = [
+    "Advertising_Handle: u8",
+    "Random_Address: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -15629,6 +19843,36 @@ params = [
     "Num_Response_Slots: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.2.0..=1.3.1"
+symbol = "aci_gap_adv_set_periodic_parameters"
+params = [
+    "Advertising_Handle: u8",
+    "Periodic_Adv_Interval_Min: u16",
+    "Periodic_Adv_Interval_Max: u16",
+    "Periodic_Adv_Properties: u16",
+    "Num_Subevents: u8",
+    "Subevent_Interval: u8",
+    "Response_Slot_Delay: u8",
+    "Response_Slot_Spacing: u8",
+    "Num_Response_Slots: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADV_SET_PERIODIC_PARAMETERS"
+params = [
+    "Advertising_Handle: u8",
+    "Periodic_Adv_Interval_Min: u16",
+    "Periodic_Adv_Interval_Max: u16",
+    "Periodic_Adv_Properties: u16",
+    "Num_Subevents: u8",
+    "Subevent_Interval: u8",
+    "Response_Slot_Delay: u8",
+    "Response_Slot_Spacing: u8",
+    "Num_Response_Slots: u8",
+]
 
 [[commands.domains]]
 releases = "1.2.0..=1.10.0"
@@ -15712,6 +19956,26 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.2.0..=1.3.1"
+symbol = "aci_gap_adv_set_periodic_data"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Advertising_Data_Length: u8",
+    "Advertising_Data: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADV_SET_PERIODIC_DATA"
+params = [
+    "Advertising_Handle: u8",
+    "Operation: u8",
+    "Advertising_Data_Length: u8",
+    "Advertising_Data: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.2.0..=1.10.0"
 member = "Advertising_Handle"
@@ -15748,6 +20012,22 @@ params = [
     "Advertising_Handle: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.2.0..=1.3.1"
+symbol = "aci_gap_adv_set_periodic_enable"
+params = [
+    "Enable: u8",
+    "Advertising_Handle: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_ADV_SET_PERIODIC_ENABLE"
+params = [
+    "Enable: u8",
+    "Advertising_Handle: u8",
+]
 
 [[commands.domains]]
 releases = "1.2.0..=1.10.0"
@@ -15809,6 +20089,30 @@ params = [
     "Secondary_Adv_PHY_Options: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.5.0..=1.10.0"
+symbol = "ACI_GAP_ADV_SET_CONFIGURATION_V2"
+params = [
+    "Adv_Mode: u8",
+    "Advertising_Handle: u8",
+    "Adv_Event_Properties: u16",
+    "Primary_Adv_Interval_Min: u32",
+    "Primary_Adv_Interval_Max: u32",
+    "Primary_Adv_Channel_Map: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Adv_Filter_Policy: u8",
+    "Adv_TX_Power: u8",
+    "Primary_Adv_PHY: u8",
+    "Secondary_Adv_Max_Skip: u8",
+    "Secondary_Adv_PHY: u8",
+    "Adv_SID: u8",
+    "Scan_Req_Notification_Enable: u8",
+    "Primary_Adv_PHY_Options: u8",
+    "Secondary_Adv_PHY_Options: u8",
+]
 
 [[commands.domains]]
 releases = "1.5.0..=1.10.0"
@@ -16037,6 +20341,51 @@ Scan_Param_Phy_t = [
     "Scan_Window: u16",
 ]
 
+[[commands.direct]]
+releases = "1.2.0..=1.3.1"
+symbol = "aci_gap_ext_start_scan"
+params = [
+    "Scan_Mode: u8",
+    "Procedure: u8",
+    "Own_Address_Type: u8",
+    "Filter_Duplicates: u8",
+    "Duration: u16",
+    "Period: u16",
+    "Scanning_Filter_Policy: u8",
+    "Scanning_PHYs: u8",
+    "Scan_Param_Phy: *const Scan_Param_Phy_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.9.0"
+symbol = "ACI_GAP_EXT_START_SCAN"
+params = [
+    "Scan_Mode: u8",
+    "Procedure: u8",
+    "Own_Address_Type: u8",
+    "Filter_Duplicates: u8",
+    "Duration: u16",
+    "Period: u16",
+    "Scanning_Filter_Policy: u8",
+    "Scanning_PHYs: u8",
+    "Scan_Param_Phy: *const Scan_Param_Phy_t",
+]
+
+[[commands.direct]]
+releases = "1.10.0"
+symbol = "ACI_GAP_START_SCAN"
+params = [
+    "Scan_Mode: u8",
+    "Procedure: u8",
+    "Own_Address_Type: u8",
+    "Filter_Duplicates: u8",
+    "Duration: u16",
+    "Period: u16",
+    "Scanning_Filter_Policy: u8",
+    "Scanning_PHYs: u8",
+    "Scan_Param_Phy: *const Scan_Param_Phy_t",
+]
+
 [[commands.domains]]
 releases = "1.2.0..=1.10.0"
 member = "Duration"
@@ -16205,6 +20554,38 @@ Init_Param_Phy_t = [
     "Max_CE_Length: u16",
 ]
 
+[[commands.direct]]
+releases = "1.2.0..=1.3.1"
+symbol = "aci_gap_ext_create_connection"
+params = [
+    "Initiating_Mode: u8",
+    "Procedure: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Advertising_Handle: u8",
+    "Subevent: u8",
+    "Initiator_Filter_Policy: u8",
+    "Initiating_PHYs: u8",
+    "Init_Param_Phy: *const Init_Param_Phy_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GAP_EXT_CREATE_CONNECTION"
+params = [
+    "Initiating_Mode: u8",
+    "Procedure: u8",
+    "Own_Address_Type: u8",
+    "Peer_Address_Type: u8",
+    "Peer_Address: *const u8",
+    "Advertising_Handle: u8",
+    "Subevent: u8",
+    "Initiator_Filter_Policy: u8",
+    "Initiating_PHYs: u8",
+    "Init_Param_Phy: *const Init_Param_Phy_t",
+]
+
 [[commands.domains]]
 releases = "1.2.0..=1.10.0"
 member = "Advertising_Handle"
@@ -16342,6 +20723,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_init"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_INIT"
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFD02"
@@ -16376,6 +20765,28 @@ returns = [
 
 [commands.definitions.params]
 unresolved = "Service_UUID_t is a union without a selector"
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_add_service"
+params = [
+    "Service_UUID_Type: u8",
+    "Service_UUID: *const Service_UUID_t",
+    "Service_Type: u8",
+    "Max_Attribute_Records: u8",
+    "Service_Handle: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_ADD_SERVICE"
+params = [
+    "Service_UUID_Type: u8",
+    "Service_UUID: *const Service_UUID_t",
+    "Service_Type: u8",
+    "Max_Attribute_Records: u8",
+    "Service_Handle: *mut u16",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -16420,6 +20831,30 @@ returns = [
 [commands.definitions.params]
 unresolved = "Include_UUID_t is a union without a selector"
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_include_service"
+params = [
+    "Service_Handle: u16",
+    "Include_Start_Handle: u16",
+    "Include_End_Handle: u16",
+    "Include_UUID_Type: u8",
+    "Include_UUID: *const Include_UUID_t",
+    "Include_Handle: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_INCLUDE_SERVICE"
+params = [
+    "Service_Handle: u16",
+    "Include_Start_Handle: u16",
+    "Include_End_Handle: u16",
+    "Include_UUID_Type: u8",
+    "Include_UUID: *const Include_UUID_t",
+    "Include_Handle: *mut u16",
+]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFD04"
@@ -16454,6 +20889,38 @@ returns = [
 
 [commands.definitions.params]
 unresolved = "Char_UUID_t is a union without a selector"
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_add_char"
+params = [
+    "Service_Handle: u16",
+    "Char_UUID_Type: u8",
+    "Char_UUID: *const Char_UUID_t",
+    "Char_Value_Length: u16",
+    "Char_Properties: u8",
+    "Security_Permissions: u8",
+    "GATT_Evt_Mask: u8",
+    "Enc_Key_Size: u8",
+    "Is_Variable: u8",
+    "Char_Handle: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_ADD_CHAR"
+params = [
+    "Service_Handle: u16",
+    "Char_UUID_Type: u8",
+    "Char_UUID: *const Char_UUID_t",
+    "Char_Value_Length: u16",
+    "Char_Properties: u8",
+    "Security_Permissions: u8",
+    "GATT_Evt_Mask: u8",
+    "Enc_Key_Size: u8",
+    "Is_Variable: u8",
+    "Char_Handle: *mut u16",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.9.0"
@@ -16581,6 +21048,44 @@ returns = [
 [commands.definitions.params]
 unresolved = "Char_Desc_Uuid_t is a union without a selector"
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_add_char_desc"
+params = [
+    "Service_Handle: u16",
+    "Char_Handle: u16",
+    "Char_Desc_Uuid_Type: u8",
+    "Char_Desc_Uuid: *const Char_Desc_Uuid_t",
+    "Char_Desc_Value_Max_Len: u8",
+    "Char_Desc_Value_Length: u8",
+    "Char_Desc_Value: *const u8",
+    "Security_Permissions: u8",
+    "Access_Permissions: u8",
+    "GATT_Evt_Mask: u8",
+    "Enc_Key_Size: u8",
+    "Is_Variable: u8",
+    "Char_Desc_Handle: *mut u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_ADD_CHAR_DESC"
+params = [
+    "Service_Handle: u16",
+    "Char_Handle: u16",
+    "Char_Desc_Uuid_Type: u8",
+    "Char_Desc_Uuid: *const Char_Desc_Uuid_t",
+    "Char_Desc_Value_Max_Len: u8",
+    "Char_Desc_Value_Length: u8",
+    "Char_Desc_Value: *const u8",
+    "Security_Permissions: u8",
+    "Access_Permissions: u8",
+    "GATT_Evt_Mask: u8",
+    "Enc_Key_Size: u8",
+    "Is_Variable: u8",
+    "Char_Desc_Handle: *mut u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.9.0"
 member = "Access_Permissions"
@@ -16689,6 +21194,28 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_update_char_value"
+params = [
+    "Service_Handle: u16",
+    "Char_Handle: u16",
+    "Val_Offset: u8",
+    "Char_Value_Length: u8",
+    "Char_Value: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_UPDATE_CHAR_VALUE"
+params = [
+    "Service_Handle: u16",
+    "Char_Handle: u16",
+    "Val_Offset: u8",
+    "Char_Value_Length: u8",
+    "Char_Value: *const u8",
+]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFD07"
@@ -16722,6 +21249,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_del_char"
+params = [
+    "Serv_Handle: u16",
+    "Char_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_DEL_CHAR"
+params = [
+    "Serv_Handle: u16",
+    "Char_Handle: u16",
+]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFD08"
@@ -16751,6 +21294,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["Serv_Handle: u16"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_del_service"
+params = ["Serv_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_DEL_SERVICE"
+params = ["Serv_Handle: u16"]
 
 [[commands]]
 scope = "vendor"
@@ -16785,6 +21338,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_del_include_service"
+params = [
+    "Serv_Handle: u16",
+    "Include_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_DEL_INCLUDE_SERVICE"
+params = [
+    "Serv_Handle: u16",
+    "Include_Handle: u16",
+]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFD0A"
@@ -16814,6 +21383,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-complete"
 params = ["GATT_Evt_Mask: u32"]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_set_event_mask"
+params = ["GATT_Evt_Mask: u32"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_SET_EVENT_MASK"
+params = ["GATT_Evt_Mask: u32"]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -16870,6 +21449,16 @@ releases = "1.0.0..=1.10.0"
 completion = "command-status"
 params = ["Connection_Handle: u16"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_exchange_config"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_EXCHANGE_CONFIG"
+params = ["Connection_Handle: u16"]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -16901,6 +21490,24 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_att_find_info_req"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_ATT_FIND_INFO_REQ"
 params = [
     "Connection_Handle: u16",
     "Start_Handle: u16",
@@ -16947,6 +21554,30 @@ params = [
     "Attribute_Val: [u8; Attribute_Val_Length] (capacity 246)",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_att_find_by_type_value_req"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+    "UUID: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_ATT_FIND_BY_TYPE_VALUE_REQ"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+    "UUID: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -16982,6 +21613,28 @@ completion = "command-status"
 [commands.definitions.params]
 unresolved = "UUID_t is a union without a selector"
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_att_read_by_type_req"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+    "UUID_Type: u8",
+    "UUID: *const UUID_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_ATT_READ_BY_TYPE_REQ"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+    "UUID_Type: u8",
+    "UUID: *const UUID_t",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -17016,6 +21669,28 @@ completion = "command-status"
 
 [commands.definitions.params]
 unresolved = "UUID_t is a union without a selector"
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_att_read_by_group_type_req"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+    "UUID_Type: u8",
+    "UUID: *const UUID_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_ATT_READ_BY_GROUP_TYPE_REQ"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+    "UUID_Type: u8",
+    "UUID: *const UUID_t",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -17056,6 +21731,28 @@ params = [
     "Attribute_Val: [u8; Attribute_Val_Length] (capacity 248)",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_att_prepare_write_req"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_ATT_PREPARE_WRITE_REQ"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -17087,6 +21784,22 @@ profiles = [
 [[commands.definitions]]
 releases = "1.0.0..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "Execute: u8",
+]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_att_execute_write_req"
+params = [
+    "Connection_Handle: u16",
+    "Execute: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_ATT_EXECUTE_WRITE_REQ"
 params = [
     "Connection_Handle: u16",
     "Execute: u8",
@@ -17139,6 +21852,16 @@ releases = "1.1.0..=1.10.0"
 completion = "command-status"
 params = ["Connection_Handle: u16"]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_disc_all_primary_services"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_DISC_ALL_PRIMARY_SERVICES"
+params = ["Connection_Handle: u16"]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -17194,6 +21917,24 @@ bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
 [commands.definitions.params]
 unresolved = "UUID_t is a union without a selector"
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_disc_primary_service_by_uuid"
+params = [
+    "Connection_Handle: u16",
+    "UUID_Type: u8",
+    "UUID: *const UUID_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_DISC_PRIMARY_SERVICE_BY_UUID"
+params = [
+    "Connection_Handle: u16",
+    "UUID_Type: u8",
+    "UUID: *const UUID_t",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -17254,6 +21995,24 @@ params = [
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_find_included_services"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_FIND_INCLUDED_SERVICES"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -17313,6 +22072,24 @@ params = [
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_disc_all_char_of_service"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_DISC_ALL_CHAR_OF_SERVICE"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -17367,6 +22144,28 @@ bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
 [commands.definitions.params]
 unresolved = "UUID_t is a union without a selector"
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_disc_char_by_uuid"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+    "UUID_Type: u8",
+    "UUID: *const UUID_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_DISC_CHAR_BY_UUID"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+    "UUID_Type: u8",
+    "UUID: *const UUID_t",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -17427,6 +22226,24 @@ params = [
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_disc_all_char_desc"
+params = [
+    "Connection_Handle: u16",
+    "Char_Handle: u16",
+    "End_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_DISC_ALL_CHAR_DESC"
+params = [
+    "Connection_Handle: u16",
+    "Char_Handle: u16",
+    "End_Handle: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -17484,6 +22301,22 @@ params = [
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_read_char_value"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_READ_CHAR_VALUE"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -17538,6 +22371,28 @@ bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
 [commands.definitions.params]
 unresolved = "UUID_t is a union without a selector"
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_read_using_char_uuid"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+    "UUID_Type: u8",
+    "UUID: *const UUID_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_READ_USING_CHAR_UUID"
+params = [
+    "Connection_Handle: u16",
+    "Start_Handle: u16",
+    "End_Handle: u16",
+    "UUID_Type: u8",
+    "UUID: *const UUID_t",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -17597,6 +22452,24 @@ params = [
     "Val_Offset: u16",
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_read_long_char_value"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_READ_LONG_CHAR_VALUE"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -17662,6 +22535,24 @@ bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
 [commands.definitions.structs]
 Handle_Entry_t = ["Handle: u16"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_read_multiple_char_value"
+params = [
+    "Connection_Handle: u16",
+    "Number_of_Handles: u8",
+    "Handle_Entry: *const Handle_Entry_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_READ_MULTIPLE_CHAR_VALUE"
+params = [
+    "Connection_Handle: u16",
+    "Number_of_Handles: u8",
+    "Handle_Entry: *const Handle_Entry_t",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -17729,6 +22620,26 @@ params = [
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_write_char_value"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_WRITE_CHAR_VALUE"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -17791,6 +22702,28 @@ params = [
     "Attribute_Val: [u8; Attribute_Val_Length] (capacity 248)",
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_write_long_char_value"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_WRITE_LONG_CHAR_VALUE"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -17855,6 +22788,28 @@ params = [
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_write_char_reliable"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_WRITE_CHAR_RELIABLE"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -17918,6 +22873,28 @@ params = [
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_write_long_char_desc"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.7.0"
+symbol = "ACI_GATT_WRITE_LONG_CHAR_DESC"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -17976,6 +22953,24 @@ params = [
     "Val_Offset: u16",
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_read_long_char_desc"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.7.0"
+symbol = "ACI_GATT_READ_LONG_CHAR_DESC"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Val_Offset: u16",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -18038,6 +23033,26 @@ params = [
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_write_char_desc"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.7.0"
+symbol = "ACI_GATT_WRITE_CHAR_DESC"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -18094,6 +23109,22 @@ params = [
     "Attr_Handle: u16",
 ]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_read_char_desc"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.7.0"
+symbol = "ACI_GATT_READ_CHAR_DESC"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -18158,6 +23189,26 @@ params = [
 returns = ["Status: u8"]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_write_without_resp"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_WRITE_WITHOUT_RESP"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -18208,6 +23259,26 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_signed_write_without_resp"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.9.0"
+symbol = "ACI_GATT_SIGNED_WRITE_WITHOUT_RESP"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.9.0"
 member = "Connection_Handle"
@@ -18249,6 +23320,16 @@ completion = "command-complete"
 params = ["Connection_Handle: u16"]
 returns = ["Status: u8"]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_confirm_indication"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_CONFIRM_INDICATION"
+params = ["Connection_Handle: u16"]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -18321,6 +23402,42 @@ params = [
 ]
 returns = ["Status: u8"]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_write_resp"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Write_status: u8",
+    "Error_Code: u8",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.7.0"
+symbol = "ACI_GATT_WRITE_RESP"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Write_status: u8",
+    "Error_Code: u8",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.8.0..=1.10.0"
+symbol = "ACI_GATT_PERMIT_WRITE"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Write_status: u8",
+    "Error_Code: u8",
+    "Attribute_Val_Length: u8",
+    "Attribute_Val: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -18408,6 +23525,26 @@ params = [
 returns = ["Status: u8"]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_allow_read"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.7.0"
+symbol = "ACI_GATT_ALLOW_READ"
+params = ["Connection_Handle: u16"]
+
+[[commands.direct]]
+releases = "1.8.0..=1.10.0"
+symbol = "ACI_GATT_PERMIT_READ"
+params = [
+    "Connection_Handle: u16",
+    "Read_status: u8",
+    "Error_Code: u8",
+    "Attr_Handle: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -18474,6 +23611,24 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_set_security_permission"
+params = [
+    "Serv_Handle: u16",
+    "Attr_Handle: u16",
+    "Security_Permissions: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_SET_SECURITY_PERMISSION"
+params = [
+    "Serv_Handle: u16",
+    "Attr_Handle: u16",
+    "Security_Permissions: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.7.0"
 member = "Security_Permissions"
@@ -18539,6 +23694,30 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_set_desc_value"
+params = [
+    "Serv_Handle: u16",
+    "Char_Handle: u16",
+    "Char_Desc_Handle: u16",
+    "Val_Offset: u16",
+    "Char_Desc_Value_Length: u8",
+    "Char_Desc_Value: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_SET_DESC_VALUE"
+params = [
+    "Serv_Handle: u16",
+    "Char_Handle: u16",
+    "Char_Desc_Handle: u16",
+    "Val_Offset: u16",
+    "Char_Desc_Value_Length: u8",
+    "Char_Desc_Value: *const u8",
+]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFD2A"
@@ -18578,6 +23757,30 @@ returns = [
     "Value: [u8; Value_Length] (capacity 247)",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_read_handle_value"
+params = [
+    "Attr_Handle: u16",
+    "Offset: u16",
+    "Value_Length_Requested: u16",
+    "Length: *mut u16",
+    "Value_Length: *mut u16",
+    "Value: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_READ_HANDLE_VALUE"
+params = [
+    "Attr_Handle: u16",
+    "Offset: u16",
+    "Value_Length_Requested: u16",
+    "Length: *mut u16",
+    "Value_Length: *mut u16",
+    "Value: *mut u8",
+]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFD2B"
@@ -18609,6 +23812,19 @@ returns = [
     "Length: u16",
     "Value_Length: u16",
     "Value: [u8; Value_Length] (capacity 247)",
+]
+
+[[commands.direct]]
+releases = "1.9.0..=1.10.0"
+symbol = "ACI_GATT_GET_ATTRIBUTE_VALUE"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Offset: u16",
+    "Value_Length_Requested: u16",
+    "Length: *mut u16",
+    "Value_Length: *mut u16",
+    "Value: *mut u8",
 ]
 
 [[commands.domains]]
@@ -18671,6 +23887,34 @@ params = [
 ]
 returns = ["Status: u8"]
 bearers = ["Conn_Handle_To_Notify: 0xEA00..=0xEA3F"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_update_char_value_ext"
+params = [
+    "Conn_Handle_To_Notify: u16",
+    "Service_Handle: u16",
+    "Char_Handle: u16",
+    "Update_Type: u8",
+    "Char_Length: u16",
+    "Value_Offset: u16",
+    "Value_Length: u8",
+    "Value: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_UPDATE_CHAR_VALUE_EXT"
+params = [
+    "Conn_Handle_To_Notify: u16",
+    "Service_Handle: u16",
+    "Char_Handle: u16",
+    "Update_Type: u8",
+    "Char_Length: u16",
+    "Value_Offset: u16",
+    "Value_Length: u8",
+    "Value: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -18752,6 +23996,22 @@ params = [
 returns = ["Status: u8"]
 bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_deny_read"
+params = [
+    "Connection_Handle: u16",
+    "Error_Code: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.7.0"
+symbol = "ACI_GATT_DENY_READ"
+params = [
+    "Connection_Handle: u16",
+    "Error_Code: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -18810,6 +24070,24 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_set_access_permission"
+params = [
+    "Serv_Handle: u16",
+    "Attr_Handle: u16",
+    "Access_Permissions: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_SET_ACCESS_PERMISSION"
+params = [
+    "Serv_Handle: u16",
+    "Attr_Handle: u16",
+    "Access_Permissions: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.9.0"
 member = "Access_Permissions"
@@ -18861,6 +24139,14 @@ completion = "command-complete"
 params = []
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_store_db"
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_STORE_DB"
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFD31"
@@ -18907,6 +24193,24 @@ bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 
 [commands.definitions.structs]
 Handle_Entry_t = ["Handle: u16"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_send_mult_notification"
+params = [
+    "Connection_Handle: u16",
+    "Number_of_Handles: u8",
+    "Handle_Entry: *const Handle_Entry_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_SEND_MULT_NOTIFICATION"
+params = [
+    "Connection_Handle: u16",
+    "Number_of_Handles: u8",
+    "Handle_Entry: *const Handle_Entry_t",
+]
 
 [[commands.domains]]
 releases = "1.0.0"
@@ -18982,6 +24286,24 @@ bearers = ["Connection_Handle: 0xEA00..=0xEA3F"]
 [commands.definitions.structs]
 Handle_Entry_t = ["Handle: u16"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_gatt_read_multiple_var_char_value"
+params = [
+    "Connection_Handle: u16",
+    "Number_of_Handles: u8",
+    "Handle_Entry: *const Handle_Entry_t",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_GATT_READ_MULTIPLE_VAR_CHAR_VALUE"
+params = [
+    "Connection_Handle: u16",
+    "Number_of_Handles: u8",
+    "Handle_Entry: *const Handle_Entry_t",
+]
+
 [[commands.domains]]
 releases = "1.0.0"
 member = "Connection_Handle"
@@ -19031,6 +24353,17 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.8.0..=1.10.0"
+symbol = "ACI_GATT_WRITE_WITHOUT_RESP_EXT"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Signed_Mode: u8",
+    "Data_Length: u16",
+    "Data_Pointer: u32",
+]
+
 [[commands.domains]]
 releases = "1.8.0..=1.10.0"
 member = "Connection_Handle"
@@ -19063,6 +24396,18 @@ profiles = [
 [[commands.definitions]]
 releases = "1.8.0..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Write_Mode: u8",
+    "Val_Offset: u16",
+    "Data_Length: u16",
+    "Data_Pointer: u32",
+]
+
+[[commands.direct]]
+releases = "1.8.0..=1.10.0"
+symbol = "ACI_GATT_WRITE_WITH_RESP_EXT"
 params = [
     "Connection_Handle: u16",
     "Attr_Handle: u16",
@@ -19124,6 +24469,39 @@ params = [
 [[commands.definitions]]
 releases = "1.1.0..=1.10.0"
 completion = "command-status"
+params = [
+    "Connection_Handle: u16",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Latency: u16",
+    "Timeout_Multiplier: u16",
+]
+
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_l2cap_connection_parameter_update_req"
+params = [
+    "Connection_Handle: u16",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Slave_latency: u16",
+    "Timeout_Multiplier: u16",
+]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_l2cap_connection_parameter_update_req"
+params = [
+    "Connection_Handle: u16",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Latency: u16",
+    "Timeout_Multiplier: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_L2CAP_CONNECTION_PARAMETER_UPDATE_REQ"
 params = [
     "Connection_Handle: u16",
     "Conn_Interval_Min: u16",
@@ -19214,6 +24592,51 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0"
+symbol = "aci_l2cap_connection_parameter_update_resp"
+params = [
+    "Connection_Handle: u16",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Slave_latency: u16",
+    "Timeout_Multiplier: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+    "Identifier: u8",
+    "Accept: u8",
+]
+
+[[commands.direct]]
+releases = "1.1.0..=1.3.1"
+symbol = "aci_l2cap_connection_parameter_update_resp"
+params = [
+    "Connection_Handle: u16",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Latency: u16",
+    "Timeout_Multiplier: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+    "Identifier: u8",
+    "Accept: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_L2CAP_CONNECTION_PARAMETER_UPDATE_RESP"
+params = [
+    "Connection_Handle: u16",
+    "Conn_Interval_Min: u16",
+    "Conn_Interval_Max: u16",
+    "Latency: u16",
+    "Timeout_Multiplier: u16",
+    "Minimum_CE_Length: u16",
+    "Maximum_CE_Length: u16",
+    "Identifier: u8",
+    "Accept: u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Accept"
@@ -19292,6 +24715,30 @@ params = [
     "Channel_Number: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_l2cap_coc_connect"
+params = [
+    "Connection_Handle: u16",
+    "SPSM: u16",
+    "MTU: u16",
+    "MPS: u16",
+    "Initial_Credits: u16",
+    "Channel_Number: u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_L2CAP_COC_CONNECT"
+params = [
+    "Connection_Handle: u16",
+    "SPSM: u16",
+    "MTU: u16",
+    "MPS: u16",
+    "Initial_Credits: u16",
+    "Channel_Number: u8",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -19396,6 +24843,46 @@ returns = [
     "Channel_Index_List: [u8; Channel_Number] (capacity 250)",
 ]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_l2cap_coc_connect_confirm"
+params = [
+    "Connection_Handle: u16",
+    "MTU: u16",
+    "MPS: u16",
+    "Initial_Credits: u16",
+    "Result: u16",
+    "Channel_Number: *mut u8",
+    "Channel_Index_List: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.6.1"
+symbol = "ACI_L2CAP_COC_CONNECT_CONFIRM"
+params = [
+    "Connection_Handle: u16",
+    "MTU: u16",
+    "MPS: u16",
+    "Initial_Credits: u16",
+    "Result: u16",
+    "Channel_Number: *mut u8",
+    "Channel_Index_List: *mut u8",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "ACI_L2CAP_COC_CONNECT_CONFIRM"
+params = [
+    "Connection_Handle: u16",
+    "MTU: u16",
+    "MPS: u16",
+    "Initial_Credits: u16",
+    "Result: u16",
+    "Max_Channel_Number: u8",
+    "Channel_Number: *mut u8",
+    "Channel_Index_List: *mut u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Channel_Number"
@@ -19489,6 +24976,28 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_l2cap_coc_reconf"
+params = [
+    "Connection_Handle: u16",
+    "MTU: u16",
+    "MPS: u16",
+    "Channel_Number: u8",
+    "Channel_Index_List: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_L2CAP_COC_RECONF"
+params = [
+    "Connection_Handle: u16",
+    "MTU: u16",
+    "MPS: u16",
+    "Channel_Number: u8",
+    "Channel_Index_List: *const u8",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Channel_Number"
@@ -19558,6 +25067,22 @@ params = [
 ]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_l2cap_coc_reconf_confirm"
+params = [
+    "Connection_Handle: u16",
+    "Result: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_L2CAP_COC_RECONF_CONFIRM"
+params = [
+    "Connection_Handle: u16",
+    "Result: u16",
+]
+
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
 member = "Connection_Handle"
@@ -19598,6 +25123,16 @@ completion = "command-complete"
 params = ["Channel_Index: u8"]
 returns = ["Status: u8"]
 
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_l2cap_coc_disconnect"
+params = ["Channel_Index: u8"]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_L2CAP_COC_DISCONNECT"
+params = ["Channel_Index: u8"]
+
 [[commands]]
 scope = "vendor"
 opcode = "0xFD8D"
@@ -19625,6 +25160,22 @@ params = [
     "Credits: u16",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_l2cap_coc_flow_control"
+params = [
+    "Channel_Index: u8",
+    "Credits: u16",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_L2CAP_COC_FLOW_CONTROL"
+params = [
+    "Channel_Index: u8",
+    "Credits: u16",
+]
 
 [[commands.domains]]
 releases = "1.0.0..=1.10.0"
@@ -19659,6 +25210,24 @@ params = [
     "Data: [u8; Length] (capacity 252)",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.0.0..=1.3.1"
+symbol = "aci_l2cap_coc_tx_data"
+params = [
+    "Channel_Index: u8",
+    "Length: u16",
+    "Data: *const u8",
+]
+
+[[commands.direct]]
+releases = "1.4.0..=1.10.0"
+symbol = "ACI_L2CAP_COC_TX_DATA"
+params = [
+    "Channel_Index: u8",
+    "Length: u16",
+    "Data: *const u8",
+]
 
 [[commands]]
 scope = "vendor"
@@ -19697,6 +25266,14 @@ params = [
     "Options: u32",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "ACI_RESET"
+params = [
+    "Mode: u8",
+    "Options: u32",
+]
 
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
@@ -19761,6 +25338,15 @@ returns = [
     "Debug_Info: [u32; 3]",
 ]
 
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "ACI_GET_INFORMATION"
+params = [
+    "Version: *mut u32",
+    "Options: *mut u32",
+    "Debug_Info: *mut u32",
+]
+
 [[commands.domains]]
 releases = "1.7.0..=1.10.0"
 member = "Options"
@@ -19815,6 +25401,15 @@ params = [
     "Value: [u8; Length] (capacity 253)",
 ]
 returns = ["Status: u8"]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "ACI_WRITE_CONFIG_DATA"
+params = [
+    "Offset: u8",
+    "Length: u8",
+    "Value: *const u8",
+]
 
 [[commands.domains]]
 releases = "1.7.0..=1.9.0"
@@ -19884,6 +25479,15 @@ returns = [
     "Status: u8",
     "Data_Length: u8",
     "Data: [u8; Data_Length] (capacity 250)",
+]
+
+[[commands.direct]]
+releases = "1.7.0..=1.10.0"
+symbol = "ACI_READ_CONFIG_DATA"
+params = [
+    "Offset: u8",
+    "Data_Length: *mut u8",
+    "Data: *mut u8",
 ]
 
 [[commands.domains]]

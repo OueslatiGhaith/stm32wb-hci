@@ -3,7 +3,9 @@
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use stm32wb_catalog::{Bundled, Completion, Field, FieldType, ReleaseRange, Scalar, Structs};
+use stm32wb_catalog::{
+    Bundled, Completion, DirectSignature, Field, FieldType, Platform, ReleaseRange, Scalar, Structs,
+};
 
 use crate::emit::{Declares, encoded_command, opcode_group, return_struct};
 pub use crate::parse::{Channel, Input};
@@ -58,14 +60,11 @@ fn expand_on(
     }
     let c_name = input.c_name.to_string();
     if channel != Channel::System {
-        let name = &input.params.name;
-        let platform = bundled.catalog.platform;
-        tokens.extend(crate::direct::expand(bundled, &c_name, |releases| {
-            let fields = fields_in(&input.params, platform, releases);
-            let generics =
-                crate::direct::lifetime_generics(fields.fields.iter().map(|field| &field.ty));
-            (quote!(#name #generics), generics)
-        })?);
+        tokens.extend(crate::direct::expand_implemented_in(
+            bundled,
+            &c_name,
+            input.c_name.span(),
+        )?);
     }
     tokens.extend(
         complete::declared(bundled, complete::Kind::Command, &c_name)
@@ -253,9 +252,28 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
             },
         )?
     };
+    let direct_impl = (channel != Channel::System)
+        .then(|| {
+            crate::direct::expand_declared(
+                c_name,
+                name,
+                &input.params,
+                &params,
+                facts.params,
+                returned
+                    .as_ref()
+                    .map(|(returns, slots)| (*returns, slots.as_slice())),
+                facts.returns,
+                facts.completion,
+                &command.cfg,
+                &command.direct,
+            )
+        })
+        .transpose()?;
     Ok(quote! {
         #declaration
         #(#return_struct)*
+        #direct_impl
         #(#widths)*
     })
 }
@@ -306,6 +324,9 @@ struct Command<'a> {
     /// What the catalog documents for each return parameter after the
     /// status, by group of releases.
     return_documented: Vec<DocumentedGroup>,
+    /// Extracted STM32WBA direct C signatures covering this variant, grouped
+    /// by distinct `(symbol, params)` with the targets having each signature.
+    direct: Vec<(&'a DirectSignature, TokenStream)>,
 }
 
 
@@ -345,6 +366,7 @@ impl<'a> Command<'a> {
             Vec<(Vec<(usize, u16)>, Targets<'a>)>,
             Vec<(Documents, Targets<'a>)>,
             Vec<(Documents, Targets<'a>)>,
+            Vec<(&'a DirectSignature, Targets<'a>)>,
         )> = Vec::new();
         for segment in &segments {
             let active = &segment.entry;
@@ -406,7 +428,16 @@ impl<'a> Command<'a> {
                     })
                 })
                 .collect::<Vec<_>>();
-            let Some((_, variant, targets, groups, documented, return_documented)) =
+            let direct = if platform == Platform::Stm32wba && channel != Channel::System {
+                Some(active.direct.ok_or_else(|| {
+                    error(format!(
+                        "{c_name} has no extracted direct C signature in {releases}"
+                    ))
+                })?)
+            } else {
+                None
+            };
+            let Some((_, variant, targets, groups, documented, return_documented, direct_groups)) =
                 variants.iter_mut().find(|(other, ..)| *other == key)
             else {
                 // A release without any of the declared return fields, which
@@ -437,6 +468,7 @@ impl<'a> Command<'a> {
                     bearers: Vec::new(),
                     documented: Vec::new(),
                     return_documented: Vec::new(),
+                    direct: Vec::new(),
                 };
                 record_names(&mut variant.param_names, params);
                 record_names(&mut variant.return_names, returns);
@@ -447,6 +479,9 @@ impl<'a> Command<'a> {
                     add_documents(&mut documented, documents, target);
                     add_documents(&mut return_documented, return_documents, target);
                 }
+                let direct_groups = direct
+                    .map(|signature| vec![(signature, vec![target])])
+                    .unwrap_or_default();
                 variants.push((
                     key,
                     variant,
@@ -454,6 +489,7 @@ impl<'a> Command<'a> {
                     vec![(bearers, vec![target])],
                     documented,
                     return_documented,
+                    direct_groups,
                 ));
                 continue;
             };
@@ -471,8 +507,17 @@ impl<'a> Command<'a> {
             variant.facts = current;
             variant.releases.first = variant.releases.first.min(releases.first);
             variant.releases.last = variant.releases.last.max(releases.last);
-            targets.push((releases, segment.profiles));
-            add_bearers(groups, bearers, (releases, segment.profiles));
+            let target = (releases, segment.profiles);
+            targets.push(target);
+            add_bearers(groups, bearers, target);
+            if let Some(signature) = direct {
+                match direct_groups.iter_mut().find(|(existing, _)| {
+                    existing.symbol == signature.symbol && existing.params == signature.params
+                }) {
+                    Some((_, targets)) => targets.push(target),
+                    None => direct_groups.push((signature, vec![target])),
+                }
+            }
             for ((documents, return_documents), target) in documents {
                 add_documents(documented, documents, target);
                 add_documents(return_documented, return_documents, target);
@@ -482,7 +527,7 @@ impl<'a> Command<'a> {
         Ok(variants
             .into_iter()
             .map(
-                |(_, mut variant, targets, groups, documented, return_documented)| {
+                |(_, mut variant, targets, groups, documented, return_documented, direct_groups)| {
                     for (params, returns) in &history {
                         record_history_names(
                             &mut variant.param_names,
@@ -500,6 +545,12 @@ impl<'a> Command<'a> {
                     variant.documented = documented_groups(&bundled.catalog, documented);
                     variant.return_documented =
                         documented_groups(&bundled.catalog, return_documented);
+                    variant.direct = direct_groups
+                        .into_iter()
+                        .map(|(signature, targets)| {
+                            (signature, cfg::targets(&bundled.catalog, targets))
+                        })
+                        .collect();
                     variant
                 },
             )

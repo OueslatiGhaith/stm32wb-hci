@@ -1608,11 +1608,12 @@ impl core::error::Error for OmittedBefore {}
 
 /// Up to `MAX_LEN` elements of a variable-length field, owned so the value
 /// containing it can be `Copy`.
+#[repr(C)]
 pub struct BoundedArray<T, const MAX_LEN: usize> {
+    len: usize,
     /// Only the first `len` slots are initialized; the rest remain uninitialized
     /// so no element type needs a default value.
     elements: [MaybeUninit<T>; MAX_LEN],
-    len: usize,
 }
 
 /// Up to `MAX_LEN` bytes of a variable-length field.
@@ -1659,6 +1660,20 @@ impl<T, const MAX_LEN: usize> BoundedArray<T, MAX_LEN> {
         // SAFETY: `elements[..self.len]` are always initialized, `MaybeUninit<T>`
         // has the same layout as `T`, and `self.len <= MAX_LEN`.
         unsafe { core::slice::from_raw_parts(self.elements.as_ptr().cast::<T>(), self.len) }
+    }
+
+    /// Construct a `BoundedArray` from backing storage whose first `len`
+    /// elements were initialized directly.
+    ///
+    /// # Safety
+    ///
+    /// `len <= MAX_LEN`, and the first `len` elements of `elements` must be
+    /// initialized.
+    #[doc(hidden)]
+    #[inline]
+    pub unsafe fn from_uninit(elements: [MaybeUninit<T>; MAX_LEN], len: usize) -> Self {
+        debug_assert!(len <= MAX_LEN);
+        Self { elements, len }
     }
 }
 

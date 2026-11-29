@@ -60,18 +60,19 @@ impl Bundled {
                 ptr::eq(left.command, right.command)
                     && ptr::eq(left.name, right.name)
                     && ptr::eq(left.definition, right.definition)
-                    && same(
+                    && same_opt(left.direct, right.direct)
+                    && same_opt(
                         annotation(left.params.provenance),
                         annotation(right.params.provenance),
                     )
-                    && same(
+                    && same_opt(
                         left.returns
                             .and_then(|returns| annotation(returns.provenance)),
                         right
                             .returns
                             .and_then(|returns| annotation(returns.provenance)),
                     )
-                    && same(left.excluded, right.excluded)
+                    && same_opt(left.excluded, right.excluded)
             },
         )
     }
@@ -101,11 +102,11 @@ impl Bundled {
                 ptr::eq(left.event, right.event)
                     && ptr::eq(left.name, right.name)
                     && ptr::eq(left.definition, right.definition)
-                    && same(
+                    && same_opt(
                         annotation(left.payload.provenance),
                         annotation(right.payload.provenance),
                     )
-                    && same(left.excluded, right.excluded)
+                    && same_opt(left.excluded, right.excluded)
             },
         )
     }
@@ -167,7 +168,7 @@ fn annotation(provenance: Provenance<'_>) -> Option<&Annotation> {
     }
 }
 
-fn same(left: Option<&Annotation>, right: Option<&Annotation>) -> bool {
+fn same_opt<T>(left: Option<&T>, right: Option<&T>) -> bool {
     match (left, right) {
         (Some(left), Some(right)) => ptr::eq(left, right),
         (None, None) => true,

@@ -211,6 +211,7 @@ fn set_discoverable(profiles: &[Profile], params: Layout) -> SnapshotCommand {
         returns: Some(fields(&["Status: u8"])),
         structs: Structs::new(),
         bearers: Vec::new(),
+        direct: None,
         domains: Vec::new(),
     }
 }
@@ -1436,4 +1437,140 @@ fn availability_names_some_profile() {
         Catalog::from_toml(&SAMPLE.replacen(r#"profiles = ["full-extended"]"#, "profiles = []", 1))
             .unwrap_err();
     assert!(error.to_string().contains("names no profile"), "{error}");
+}
+
+#[test]
+fn direct_signatures_round_trip_validate_and_split_segments() {
+    let wba_source = |version: &str| {
+        let version: Version = version.parse().unwrap();
+        ReleaseSource {
+            version,
+            tag: version.cube_tag(),
+            commit: "0".repeat(40),
+            profiles: vec![Profile::WbaFull],
+        }
+    };
+    let wba_command = |symbol: &str, params: Layout, direct_params: &[&str]| SnapshotCommand {
+        scope: CommandScope::Vendor,
+        opcode: 0xFD02,
+        name: "aci_gatt_add_service".into(),
+        profiles: vec![Profile::WbaFull],
+        completion: Completion::CommandComplete,
+        params,
+        returns: Some(fields(&["Status: u8", "Service_Handle: u16"])),
+        structs: Structs::new(),
+        bearers: Vec::new(),
+        direct: Some(SnapshotDirect {
+            symbol: symbol.into(),
+            params: direct_params
+                .iter()
+                .map(|param| param.parse().unwrap())
+                .collect(),
+        }),
+        domains: Vec::new(),
+    };
+    let sig_params = [
+        "Service_UUID_Type: u8",
+        "Service_UUID: *const Service_UUID_t",
+        "Service_Type: u8",
+        "Max_Attribute_Records: u8",
+        "Service_Handle: *mut u16",
+    ];
+    let catalog = merge_snapshots(
+        Platform::Stm32wba,
+        vec![
+            Snapshot {
+                source: wba_source("1.3.1"),
+                binaries: Vec::new(),
+                commands: vec![wba_command(
+                    "aci_gatt_add_service",
+                    Layout::Unresolved("union".into()),
+                    &sig_params,
+                )],
+                events: Vec::new(),
+                statuses: Vec::new(),
+                struct_domains: Vec::new(),
+            },
+            Snapshot {
+                source: wba_source("1.4.0"),
+                binaries: Vec::new(),
+                commands: vec![wba_command(
+                    "ACI_GATT_ADD_SERVICE",
+                    Layout::Unresolved("union".into()),
+                    &sig_params,
+                )],
+                events: Vec::new(),
+                statuses: Vec::new(),
+                struct_domains: Vec::new(),
+            },
+        ],
+    )
+    .unwrap();
+
+    // TOML round-trip preserves direct signatures.
+    let toml = catalog.to_toml().unwrap();
+    assert!(toml.contains("symbol = \"aci_gatt_add_service\""), "{toml}");
+    assert!(toml.contains("symbol = \"ACI_GATT_ADD_SERVICE\""), "{toml}");
+    assert_eq!(Catalog::from_toml(&toml).unwrap(), catalog);
+
+    // Direct symbol change splits command_segments and distinct_targets.
+    let annotations = Annotations::from_toml(
+        r#"
+        [[annotations]]
+        command = "aci_gatt_add_service"
+        source = "ble_gatt_aci.h"
+        reason = "union"
+        params = [
+            "Service_UUID_Type: u8",
+            "Service_UUID: union(Service_UUID_Type) { 1 => 2, 2 => 16 }",
+            "Service_Type: u8",
+            "Max_Attribute_Records: u8",
+        ]
+        "#,
+    )
+    .unwrap();
+    let bundled = Bundled::new(catalog.clone(), annotations).unwrap();
+    let segments = bundled.command_segments("aci_gatt_add_service").unwrap();
+    assert_eq!(segments.len(), 2);
+    assert_eq!(
+        segments[0].entry.direct.unwrap().symbol,
+        "aci_gatt_add_service"
+    );
+    assert_eq!(
+        segments[1].entry.direct.unwrap().symbol,
+        "ACI_GATT_ADD_SERVICE"
+    );
+    assert_eq!(bundled.distinct_targets().len(), 2);
+
+    // An annotation contradicting the extracted direct signature fails audit.
+    let bad_annotations = Annotations::from_toml(
+        r#"
+        [[annotations]]
+        command = "aci_gatt_add_service"
+        source = "ble_gatt_aci.h"
+        reason = "wrong type"
+        params = [
+            "Service_UUID_Type: u16",
+            "Service_UUID: union(Service_UUID_Type) { 1 => 2, 2 => 16 }",
+            "Service_Type: u8",
+            "Max_Attribute_Records: u8",
+        ]
+        "#,
+    )
+    .unwrap();
+    assert!(bad_annotations.audit(&catalog).is_err());
+
+    // STM32WB catalogs reject direct signatures.
+    let mut wb = sample();
+    wb.commands[0].direct.push(DirectSignature {
+        releases: "1.15.0..=1.18.0".parse().unwrap(),
+        symbol: "aci_gap_set_discoverable".into(),
+        params: Vec::new(),
+    });
+    assert!(wb.validate().is_err());
+
+    // Partial coverage of defined releases is rejected.
+    let mut partial = catalog;
+    partial.commands[0].direct.pop();
+    assert!(partial.validate().is_err());
 }

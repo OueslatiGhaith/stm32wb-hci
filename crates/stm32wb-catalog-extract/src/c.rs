@@ -15,7 +15,10 @@ use std::path::{Path, PathBuf};
 
 use clang::diagnostic::Severity;
 use clang::{Entity, EntityKind, EvaluationResult, Index, TranslationUnit, Type, TypeKind};
-use stm32wb_catalog::{Bearer, Element, Field, FieldType, Scalar, Structs};
+use stm32wb_catalog::{
+    Bearer, DirectParam, DirectPointee, DirectType, Element, Field, FieldType, Scalar,
+    SnapshotDirect, Structs,
+};
 use tempfile::TempDir;
 
 const SHIM_HEADERS: [(&str, &str); 6] = [
@@ -404,6 +407,78 @@ impl CType {
             _ => Self::Other(ty.get_display_name()),
         }
     }
+}
+
+/// Extract the C ABI signature of a direct STM32WBA stack command function.
+///
+/// Every command function must return a `u8` status (`tBleStatus`), and each
+/// parameter must be a wire scalar by value or a pointer (`const` or mutable)
+/// to a wire scalar or typedef'd packed record.
+pub fn direct_signature(function: Entity<'_>, context: &str) -> Result<SnapshotDirect> {
+    let symbol = function
+        .get_name()
+        .with_context(|| format!("{context}: a function has no name"))?;
+    let result = function
+        .get_result_type()
+        .with_context(|| format!("{context} {symbol}: function has no return type"))?;
+    if scalar(result) != Some(Scalar::U8) {
+        bail!(
+            "{context} {symbol}: expected uint8_t/tBleStatus return type, got {}",
+            result.get_display_name()
+        );
+    }
+    let params = function
+        .get_arguments()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|parameter| {
+            let name = parameter
+                .get_name()
+                .with_context(|| format!("{context} {symbol}: a parameter has no name"))?;
+            let ty = parameter
+                .get_type()
+                .with_context(|| format!("{context} {symbol}: parameter {name} has no type"))?;
+            let direct_ty = direct_param_type(ty).with_context(|| {
+                format!(
+                    "{context} {symbol}: parameter {name} has unsupported direct C type {}",
+                    ty.get_display_name()
+                )
+            })?;
+            Ok(DirectParam::new(name, direct_ty))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(SnapshotDirect { symbol, params })
+}
+
+fn direct_param_type(ty: Type<'_>) -> Result<DirectType> {
+    if let Some(scalar) = scalar(ty) {
+        return Ok(DirectType::Scalar(scalar));
+    }
+    let canonical = ty.get_canonical_type();
+    if canonical.get_kind() == TypeKind::Pointer {
+        let pointee = ty
+            .get_pointee_type()
+            .or_else(|| canonical.get_pointee_type())
+            .context("pointer has no pointee type")?;
+        let is_const = pointee.is_const_qualified();
+        let target = if let Some(scalar) = scalar(pointee) {
+            DirectPointee::Scalar(scalar)
+        } else if pointee.get_canonical_type().get_kind() == TypeKind::Record {
+            let name = typedef_name(pointee).context("pointed-to record has no typedef name")?;
+            DirectPointee::Record(name)
+        } else {
+            bail!(
+                "unsupported pointee type {}",
+                pointee.get_display_name()
+            );
+        };
+        return Ok(if is_const {
+            DirectType::ConstPtr(target)
+        } else {
+            DirectType::MutPtr(target)
+        });
+    }
+    bail!("not a wire scalar or pointer")
 }
 
 /// The typedef naming a record type, e.g. `Adv_Set_t` for

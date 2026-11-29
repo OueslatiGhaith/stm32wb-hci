@@ -7,14 +7,16 @@
 //! command's parameters to that function and decodes what it writes back,
 //! instead of encoding an HCI packet for the stack to parse.
 //!
-//! The calls are generated from the catalog: each function takes the
-//! command's parameters in order, followed by pointers to its return
-//! parameters after the status, except those that echo a parameter.
+//! The calls are generated from the catalog's extracted C ABI signatures:
+//! each function takes the command's parameters in order, followed by
+//! pointers to its return parameters after the status, except those that
+//! echo a parameter.
 //!
-//! Besides the commands the catalog checks, bt-hci's `LeSetExtScanParams`,
-//! `LeExtCreateConn`, and `LeExtCreateConnV2`, which write one parameter set
-//! per PHY selected, implement [`Direct`] too: the stack reads one set per
-//! PHY selected, in order.
+//! Besides the commands generated from resolved catalog layouts, bt-hci's
+//! `LeSetExtScanParams`, `LeExtCreateConn`, `LeExtCreateConnV2` (which write
+//! one parameter set per PHY selected), and `LeSetPeriodicAdvSubeventData`
+//! (whose subevent list has variable-length entries) implement [`Direct`]
+//! here, using the exact C prototypes extracted into the catalog.
 
 use bt_hci::param::Status;
 
@@ -55,6 +57,8 @@ impl From<bt_hci::param::Error> for Error {
 pub mod __private {
     //! What the generated [`Direct`](super::Direct) implementations call.
 
+    use core::mem::MaybeUninit;
+
     use bt_hci::{FromHciBytes, WriteHci};
 
     pub use super::Error;
@@ -63,6 +67,176 @@ pub mod __private {
     #[inline]
     pub fn status(status: u8) -> Result<(), Error> {
         super::Status::from(status).to_result().map_err(Error::Hci)
+    }
+
+    /// Encode a fixed-width value into an `N`-byte little-endian array.
+    #[inline]
+    pub fn to_fixed_bytes<const N: usize, T: WriteHci>(value: &T) -> Result<[u8; N], Error> {
+        let mut buf = [0u8; N];
+        let mut writer = &mut buf[..];
+        value.write_hci(&mut writer).map_err(|_| Error::Invalid)?;
+        if !writer.is_empty() {
+            return Err(Error::Invalid);
+        }
+        Ok(buf)
+    }
+
+    struct UninitWriter<'a> {
+        buf: &'a mut [MaybeUninit<u8>],
+        pos: usize,
+    }
+
+    impl embedded_io::ErrorType for UninitWriter<'_> {
+        type Error = embedded_io::SliceWriteError;
+    }
+
+    impl embedded_io::Write for UninitWriter<'_> {
+        #[inline]
+        fn write(&mut self, bytes: &[u8]) -> Result<usize, Self::Error> {
+            let end = self
+                .pos
+                .checked_add(bytes.len())
+                .ok_or(embedded_io::SliceWriteError::Full)?;
+            let dst = self
+                .buf
+                .get_mut(self.pos..end)
+                .ok_or(embedded_io::SliceWriteError::Full)?;
+            // SAFETY: `MaybeUninit<u8>` has the same layout as `u8`, and
+            // `bytes` and `dst` cannot overlap.
+            unsafe {
+                core::ptr::copy_nonoverlapping(
+                    bytes.as_ptr(),
+                    dst.as_mut_ptr().cast::<u8>(),
+                    bytes.len(),
+                );
+            }
+            self.pos = end;
+            Ok(bytes.len())
+        }
+
+        #[inline]
+        fn flush(&mut self) -> Result<(), Self::Error> {
+            Ok(())
+        }
+    }
+
+    /// Encode a union alternative into `buf`, returning a pointer to its
+    /// initialized wire bytes without zero-initializing the unused tail.
+    #[inline]
+    pub fn encode_union<const N: usize, T: WriteHci>(
+        value: &T,
+        buf: &mut [MaybeUninit<u8>; N],
+    ) -> Result<*const u8, Error> {
+        let mut writer = UninitWriter { buf, pos: 0 };
+        value.write_hci(&mut writer).map_err(|_| Error::Invalid)?;
+        Ok(buf.as_ptr().cast::<u8>())
+    }
+
+    /// Encode `values` of wire width `width` into the prefix of `buf`,
+    /// returning a pointer to the initialized bytes without zero-initializing
+    /// the unused tail.
+    #[inline]
+    pub fn encode_slice<T: WriteHci>(
+        values: &[T],
+        width: usize,
+        buf: &mut [MaybeUninit<u8>],
+    ) -> Result<*const u8, Error> {
+        let total = values.len().checked_mul(width).ok_or(Error::Invalid)?;
+        let dst = buf.get_mut(..total).ok_or(Error::Invalid)?;
+        let mut writer = UninitWriter { buf: dst, pos: 0 };
+        for value in values {
+            value.write_hci(&mut writer).map_err(|_| Error::Invalid)?;
+        }
+        if writer.pos != total {
+            return Err(Error::Invalid);
+        }
+        Ok(buf.as_ptr().cast::<u8>())
+    }
+
+    /// Decode `count` consecutive `width`-byte elements written by a direct C
+    /// call into `buf`, initializing the first `count` slots of `out`.
+    ///
+    /// # Safety
+    ///
+    /// The first `count * width` bytes of `buf` must have been initialized by
+    /// the stack function.
+    #[inline]
+    pub unsafe fn decode_bounded_into<
+        T: Copy + for<'de> FromHciBytes<'de>,
+        const MAX_LEN: usize,
+    >(
+        out: &mut [MaybeUninit<T>; MAX_LEN],
+        buf: &[MaybeUninit<u8>],
+        count: usize,
+        width: usize,
+    ) -> Result<(), Error> {
+        let dst = out.get_mut(..count).ok_or(Error::Invalid)?;
+        let total = count.checked_mul(width).ok_or(Error::Invalid)?;
+        let slice = buf.get(..total).ok_or(Error::Invalid)?;
+        // SAFETY: Caller guarantees the first `total` bytes are initialized.
+        let mut rest =
+            unsafe { core::slice::from_raw_parts(slice.as_ptr().cast::<u8>(), total) };
+        for slot in dst {
+            let (element, next) = T::from_hci_bytes(rest).map_err(|_| Error::Invalid)?;
+            slot.write(element);
+            rest = next;
+        }
+        if !rest.is_empty() {
+            return Err(Error::Invalid);
+        }
+        Ok(())
+    }
+
+    /// Decode `count` little-endian scalars written by a direct C call into
+    /// `buf`, initializing the first `count` slots of `out`.
+    ///
+    /// # Safety
+    ///
+    /// The first `count` elements of `buf` must have been initialized by the
+    /// stack function.
+    #[inline]
+    pub unsafe fn decode_bounded_scalars_into<
+        S: Copy,
+        T: Copy + for<'de> FromHciBytes<'de>,
+        const N: usize,
+        const MAX_LEN: usize,
+    >(
+        out: &mut [MaybeUninit<T>; MAX_LEN],
+        buf: &[MaybeUninit<S>],
+        count: usize,
+        to_le_bytes: fn(S) -> [u8; N],
+    ) -> Result<(), Error> {
+        let dst = out.get_mut(..count).ok_or(Error::Invalid)?;
+        let slice = buf.get(..count).ok_or(Error::Invalid)?;
+        for (dst_slot, src_slot) in dst.iter_mut().zip(slice) {
+            // SAFETY: Caller guarantees the first `count` slots are initialized.
+            let raw = unsafe { src_slot.assume_init() };
+            let bytes = to_le_bytes(raw);
+            let value = T::from_hci_bytes_complete(&bytes).map_err(|_| Error::Invalid)?;
+            dst_slot.write(value);
+        }
+        Ok(())
+    }
+
+    /// Decode a fixed array of little-endian scalars into `[T; LEN]`.
+    #[inline]
+    pub fn decode_scalar_array<
+        S: Copy,
+        T: Copy + for<'de> FromHciBytes<'de>,
+        const W: usize,
+        const LEN: usize,
+    >(
+        values: &[S; LEN],
+        to_le_bytes: fn(S) -> [u8; W],
+    ) -> Result<[T; LEN], Error> {
+        let mut out = [const { MaybeUninit::<T>::uninit() }; LEN];
+        for (dst, &src) in out.iter_mut().zip(values) {
+            let bytes = to_le_bytes(src);
+            let value = T::from_hci_bytes_complete(&bytes).map_err(|_| Error::Invalid)?;
+            dst.write(value);
+        }
+        // SAFETY: Every slot of `out` was initialized above, and `T: Copy`.
+        Ok(unsafe { out.as_ptr().cast::<[T; LEN]>().read() })
     }
 
     /// Reads a command's parameters, as bt-hci encodes them, member by member.
@@ -166,7 +340,7 @@ pub mod __private {
 mod per_phy {
     use bt_hci::cmd::Cmd;
     use bt_hci::cmd::le::{LeExtCreateConn, LeSetExtScanParams};
-    use stm32wb_hci_macros::direct_available;
+    use stm32wb_hci_macros::{direct_available, direct_extern};
 
     use super::__private as d;
     use super::{Direct, Error};
@@ -196,15 +370,7 @@ mod per_phy {
         type Output = ();
 
         unsafe fn call(&self) -> Result<(), Error> {
-            unsafe extern "C" {
-                #[link_name = "HCI_LE_SET_EXTENDED_SCAN_PARAMETERS"]
-                fn hci_le_set_extended_scan_parameters(
-                    own_address_type: u8,
-                    scanning_filter_policy: u8,
-                    scanning_phys: u8,
-                    scan_param_phy: *const u8,
-                ) -> u8;
-            }
+            direct_extern!(hci_le_set_extended_scan_parameters);
             let mut buf = [0u8; 3 + 3 * SCAN_SET_WIDTH];
             let mut r = d::Reader::new(&mut buf, self.params())?;
             let &[own_address_type, scanning_filter_policy, scanning_phys] = r.array::<3>()?;
@@ -226,17 +392,7 @@ mod per_phy {
         type Output = ();
 
         unsafe fn call(&self) -> Result<(), Error> {
-            unsafe extern "C" {
-                #[link_name = "HCI_LE_EXTENDED_CREATE_CONNECTION"]
-                fn hci_le_extended_create_connection(
-                    initiator_filter_policy: u8,
-                    own_address_type: u8,
-                    peer_address_type: u8,
-                    peer_address: *const u8,
-                    initiating_phys: u8,
-                    init_param_phy: *const u8,
-                ) -> u8;
-            }
+            direct_extern!(hci_le_extended_create_connection);
             let mut buf = [0u8; 10 + 3 * INITIATING_SET_WIDTH];
             let mut r = d::Reader::new(&mut buf, self.params())?;
             let &[initiator_filter_policy, own_address_type, peer_address_type] = r.array::<3>()?;
@@ -267,19 +423,7 @@ mod per_phy {
         type Output = ();
 
         unsafe fn call(&self) -> Result<(), Error> {
-            unsafe extern "C" {
-                #[link_name = "HCI_LE_EXTENDED_CREATE_CONNECTION_V2"]
-                fn hci_le_extended_create_connection_v2(
-                    advertising_handle: u8,
-                    subevent: u8,
-                    initiator_filter_policy: u8,
-                    own_address_type: u8,
-                    peer_address_type: u8,
-                    peer_address: *const u8,
-                    initiating_phys: u8,
-                    init_param_phy: *const u8,
-                ) -> u8;
-            }
+            direct_extern!(hci_le_extended_create_connection_v2);
             let mut buf = [0u8; 12 + 3 * INITIATING_SET_WIDTH];
             let mut r = d::Reader::new(&mut buf, self.params())?;
             let &[
@@ -310,6 +454,49 @@ mod per_phy {
                     sets.as_ptr(),
                 )
             })
+        }
+    }
+}
+
+/// bt-hci's `LeSetPeriodicAdvSubeventData`, whose `Subevent_Param` list holds
+/// variable-length entries so the catalog leaves its parameter layout
+/// unresolved.
+#[stm32wb_hci_macros::direct_available(hci_le_set_periodic_advertising_subevent_data)]
+mod pawr_subevent {
+    use bt_hci::cmd::{Cmd, SyncCmd};
+    use stm32wb_hci_macros::{direct_extern, direct_implemented};
+
+    use super::__private as d;
+    use super::{Direct, Error};
+
+    direct_implemented!(hci_le_set_periodic_advertising_subevent_data);
+
+    impl Direct for bt_hci::cmd::le::LeSetPeriodicAdvSubeventData<'_> {
+        type Output = <Self as SyncCmd>::Return;
+
+        unsafe fn call(&self) -> Result<Self::Output, Error> {
+            direct_extern!(hci_le_set_periodic_advertising_subevent_data);
+            let mut buf = [0u8; 255];
+            let mut r = d::Reader::new(&mut buf, self.params())?;
+            let &[advertising_handle, num_subevents] = r.array::<2>()?;
+            let subevents_start = 2;
+            for _ in 0..num_subevents {
+                let &[_, _, _, data_len] = r.array::<4>()?;
+                r.take(usize::from(data_len))?;
+            }
+            r.finish()?;
+            let subevents = &buf[subevents_start..];
+            d::status(unsafe {
+                hci_le_set_periodic_advertising_subevent_data(
+                    advertising_handle,
+                    num_subevents,
+                    subevents.as_ptr(),
+                )
+            })?;
+            let mut wbuf = [0u8; 1];
+            let mut w = d::Writer::new(&mut wbuf);
+            w.put(&[advertising_handle])?;
+            w.finish()
         }
     }
 }

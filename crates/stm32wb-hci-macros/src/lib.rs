@@ -516,6 +516,26 @@ pub fn direct_available(attr: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Declare the STM32WBA `unsafe extern "C"` stack function for `c_name` from
+/// its extracted catalog signature (symbol name and C parameter types).
+#[proc_macro]
+pub fn direct_extern(input: TokenStream) -> TokenStream {
+    let c_name = syn::parse_macro_input!(input as syn::Ident);
+    direct::expand_extern(&c_name)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Mark the STM32WBA catalog command `c_name` as having a hand-written
+/// `Direct` implementation, satisfying `catalog_complete!`'s direct check.
+#[proc_macro]
+pub fn direct_implemented(input: TokenStream) -> TokenStream {
+    let c_name = syn::parse_macro_input!(input as syn::Ident);
+    direct::expand_implemented(&c_name)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 /// Check bt-hci's types for the Bluetooth Core commands against the catalog,
 /// and mark each `Supported` on the targets whose binary implements it.
 ///

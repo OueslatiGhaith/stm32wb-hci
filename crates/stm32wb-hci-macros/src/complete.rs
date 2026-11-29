@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use stm32wb_catalog::{Bundled, CommandScope, Error, EventScope};
+use stm32wb_catalog::{Bundled, CommandScope, Error, EventScope, Platform};
 
 use crate::cfg;
 use crate::parse::Targets;
@@ -100,6 +100,18 @@ pub fn expand(catalogs: &[&Bundled]) -> Result<TokenStream, Error> {
 
         const fn declared<T: Declared>() {}
 
+        /// Implemented by the marker of each STM32WBA catalog command that has
+        /// a `Direct` implementation, on the targets it covers.
+        #[cfg(all(feature = "direct", feature = "_stm32wba"))]
+        #[diagnostic::on_unimplemented(
+            message = "the STM32WBA catalog lists `{Self}` for the selected target, but nothing implements `Direct` for it",
+            label = "no generated or hand-written `Direct` implementation covers `{Self}` for this target"
+        )]
+        pub trait DirectImplemented {}
+
+        #[cfg(all(feature = "direct", feature = "_stm32wba"))]
+        const fn direct_implemented<T: DirectImplemented>() {}
+
         #checks
     })
 }
@@ -144,7 +156,8 @@ fn platform_checks(bundled: &Bundled) -> Result<(Vec<&str>, TokenStream), Error>
 
     let checks = required.iter().map(|(entry, (kind, targets))| {
         let marker = format_ident!("{entry}");
-        let cfg = cfg::attr(&cfg::targets(catalog, targets.iter().copied()));
+        let predicate = cfg::targets(catalog, targets.iter().copied());
+        let cfg = cfg::attr(&predicate);
         let doc = match kind {
             Kind::Command => {
                 format!(
@@ -159,10 +172,19 @@ fn platform_checks(bundled: &Bundled) -> Result<(Vec<&str>, TokenStream), Error>
                 )
             }
         };
+        let direct_check = (catalog.platform == Platform::Stm32wba
+            && matches!(kind, Kind::Command))
+        .then(|| {
+            quote! {
+                #[cfg(all(feature = "direct", #predicate))]
+                const _: () = direct_implemented::<#marker>();
+            }
+        });
         quote! {
             #cfg
             #[doc = #doc]
             const _: () = declared::<#marker>();
+            #direct_check
         }
     });
     Ok((required.keys().copied().collect(), quote!(#(#checks)*)))
@@ -224,6 +246,14 @@ mod tests {
         assert!(
             tokens.contains("feature = \"wba_1_10_0\"")
                 || tokens.contains("feature = \"_stm32wba\""),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains("pub trait DirectImplemented"),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains("direct_implemented :: < hci_le_create_cis > ()"),
             "{tokens}"
         );
         assert_eq!(tokens.matches("pub trait Declared").count(), 1);
