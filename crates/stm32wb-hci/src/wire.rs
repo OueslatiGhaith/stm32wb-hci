@@ -14,7 +14,9 @@
 
 use core::fmt;
 use core::marker::PhantomData;
+use core::mem::{ManuallyDrop, MaybeUninit};
 use core::ops::Deref;
+use core::ptr;
 
 use bt_hci::param::{BdAddr, ConnHandle};
 use bt_hci::uuid::BluetoothUuid;
@@ -1273,32 +1275,42 @@ impl<T: HciWireType, const N: usize> HciWireType for [T; N] {
 /// in place, which excludes [`OrUnknown`].
 #[doc(hidden)]
 pub fn decode_array<'de, T: FromHciBytes<'de>, const N: usize>(
-    data: &'de [u8],
+    mut rest: &'de [u8],
 ) -> Result<([T; N], &'de [u8]), FromHciBytesError> {
-    let mut rest = data;
-    let mut error = None;
-    let elements: [Option<T>; N] = core::array::from_fn(|_| {
-        if error.is_some() {
-            return None;
-        }
-        match T::from_hci_bytes(rest) {
-            Ok((element, next)) => {
-                rest = next;
-                Some(element)
-            }
-            Err(failure) => {
-                error = Some(failure);
-                None
-            }
-        }
-    });
-    if let Some(error) = error {
-        return Err(error);
+    struct Guard<T, const N: usize> {
+        elements: [MaybeUninit<T>; N],
+        init: usize,
     }
-    Ok((
-        elements.map(|element| element.expect("every element decoded")),
-        rest,
-    ))
+
+    impl<T, const N: usize> Drop for Guard<T, N> {
+        fn drop(&mut self) {
+            for slot in &mut self.elements[..self.init] {
+                // SAFETY: `elements[..self.init]` were initialized before
+                // exiting early.
+                unsafe { slot.assume_init_drop() };
+            }
+        }
+    }
+
+    let mut guard = Guard {
+        elements: [const { MaybeUninit::<T>::uninit() }; N],
+        init: 0,
+    };
+
+    while guard.init < N {
+        let (element, next) = T::from_hci_bytes(rest)?;
+        guard.elements[guard.init].write(element);
+        guard.init += 1;
+        rest = next;
+    }
+
+    let guard = ManuallyDrop::new(guard);
+    // SAFETY: All `N` slots were initialized, `MaybeUninit<T>` has the same
+    // layout as `T`, and `guard` is wrapped in `ManuallyDrop` so ownership
+    // moves without double-dropping.
+    let array = unsafe { guard.elements.as_ptr().cast::<[T; N]>().read() };
+
+    Ok((array, rest))
 }
 
 impl<T: HciWireType + ?Sized> HciWireType for &T {
@@ -1596,11 +1608,10 @@ impl core::error::Error for OmittedBefore {}
 
 /// Up to `MAX_LEN` elements of a variable-length field, owned so the value
 /// containing it can be `Copy`.
-#[derive(Clone, Copy)]
 pub struct BoundedArray<T, const MAX_LEN: usize> {
-    /// The elements, once there is one: the slots past `len` repeat the
-    /// first, so no element type needs a default value.
-    elements: Option<[T; MAX_LEN]>,
+    /// Only the first `len` slots are initialized; the rest remain uninitialized
+    /// so no element type needs a default value.
+    elements: [MaybeUninit<T>; MAX_LEN],
     len: usize,
 }
 
@@ -1613,18 +1624,22 @@ impl<T: Copy, const MAX_LEN: usize> BoundedArray<T, MAX_LEN> {
         if elements.len() > MAX_LEN {
             return Err(FromHciBytesError::InvalidSize);
         }
-        let Some(&first) = elements.first() else {
-            return Ok(Self::default());
-        };
+        let mut array = Self::default();
 
-        // Slots past `len` repeat the first element, as `push` does.
-        let mut array = [first; MAX_LEN];
-        array[..elements.len()].copy_from_slice(elements);
+        // SAFETY: `elements.len() <= MAX_LEN`, `MaybeUninit<T>` has the same
+        // layout as `T`, and `array.elements` is freshly allocated so it does
+        // not overlap `elements`.
+        unsafe {
+            ptr::copy_nonoverlapping(
+                elements.as_ptr(),
+                array.elements.as_mut_ptr().cast::<T>(),
+                elements.len(),
+            );
+        }
 
-        Ok(Self {
-            elements: Some(array),
-            len: elements.len(),
-        })
+        array.len = elements.len();
+
+        Ok(array)
     }
 
     /// Append `element`, which must fit the field's capacity.
@@ -1632,7 +1647,7 @@ impl<T: Copy, const MAX_LEN: usize> BoundedArray<T, MAX_LEN> {
         if self.len == MAX_LEN {
             return Err(FromHciBytesError::InvalidSize);
         }
-        self.elements.get_or_insert([element; MAX_LEN])[self.len] = element;
+        self.elements[self.len].write(element);
         self.len += 1;
         Ok(())
     }
@@ -1641,17 +1656,24 @@ impl<T: Copy, const MAX_LEN: usize> BoundedArray<T, MAX_LEN> {
 impl<T, const MAX_LEN: usize> BoundedArray<T, MAX_LEN> {
     /// The elements present on the wire.
     pub fn as_slice(&self) -> &[T] {
-        match &self.elements {
-            Some(elements) => &elements[..self.len],
-            None => &[],
-        }
+        // SAFETY: `elements[..self.len]` are always initialized, `MaybeUninit<T>`
+        // has the same layout as `T`, and `self.len <= MAX_LEN`.
+        unsafe { core::slice::from_raw_parts(self.elements.as_ptr().cast::<T>(), self.len) }
     }
 }
+
+impl<T: Copy, const MAX_LEN: usize> Clone for BoundedArray<T, MAX_LEN> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T: Copy, const MAX_LEN: usize> Copy for BoundedArray<T, MAX_LEN> {}
 
 impl<T, const MAX_LEN: usize> Default for BoundedArray<T, MAX_LEN> {
     fn default() -> Self {
         Self {
-            elements: None,
+            elements: [const { MaybeUninit::uninit() }; MAX_LEN],
             len: 0,
         }
     }
@@ -2142,6 +2164,48 @@ mod tests {
         assert_eq!(array.as_slice(), [OrUnknown::Unknown(7)]);
         assert_eq!(BoundedArray::<bool, 0>::new(&[]).unwrap().as_slice(), []);
         assert!(BoundedArray::<bool, 0>::new(&[true]).is_err());
+    }
+
+    #[test]
+    fn decode_array_drops_partial_elements_on_error() {
+        use core::sync::atomic::{AtomicUsize, Ordering};
+
+        static DROPS: AtomicUsize = AtomicUsize::new(0);
+
+        struct Tracked(u8);
+
+        impl Drop for Tracked {
+            fn drop(&mut self) {
+                DROPS.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+
+        impl<'de> FromHciBytes<'de> for Tracked {
+            fn from_hci_bytes(data: &'de [u8]) -> Result<(Self, &'de [u8]), FromHciBytesError> {
+                let (&byte, rest) = data.split_first().ok_or(FromHciBytesError::InvalidSize)?;
+                if byte == 0xFF {
+                    return Err(FromHciBytesError::InvalidValue);
+                }
+                Ok((Self(byte), rest))
+            }
+        }
+
+        DROPS.store(0, Ordering::Relaxed);
+        assert!(matches!(
+            decode_array::<Tracked, 4>(&[1, 2, 0xFF, 4]),
+            Err(FromHciBytesError::InvalidValue)
+        ));
+        assert_eq!(DROPS.load(Ordering::Relaxed), 2);
+
+        let (decoded, rest) = decode_array::<Tracked, 2>(&[10, 20, 30]).unwrap();
+        assert_eq!([decoded[0].0, decoded[1].0], [10, 20]);
+        assert_eq!(rest, [30]);
+        drop(decoded);
+        assert_eq!(DROPS.load(Ordering::Relaxed), 4);
+
+        let (empty, rest) = decode_array::<Tracked, 0>(&[99]).unwrap();
+        assert!(empty.is_empty());
+        assert_eq!(rest, [99]);
     }
 
     #[test]
