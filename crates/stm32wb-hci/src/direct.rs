@@ -154,69 +154,68 @@ pub mod __private {
     }
 
     /// Decode `count` consecutive `width`-byte elements written by a direct C
-    /// call into `buf` into a [`BoundedArray`](crate::wire::BoundedArray).
+    /// call into `buf`, initializing the first `count` slots of `out`.
     ///
     /// # Safety
     ///
     /// The first `count * width` bytes of `buf` must have been initialized by
     /// the stack function.
     #[inline]
-    pub unsafe fn decode_bounded<T: Copy + for<'de> FromHciBytes<'de>, const MAX_LEN: usize>(
+    pub unsafe fn decode_bounded_into<
+        T: Copy + for<'de> FromHciBytes<'de>,
+        const MAX_LEN: usize,
+    >(
+        out: &mut [MaybeUninit<T>; MAX_LEN],
         buf: &[MaybeUninit<u8>],
         count: usize,
         width: usize,
-    ) -> Result<crate::wire::BoundedArray<T, MAX_LEN>, Error> {
-        if count > MAX_LEN {
-            return Err(Error::Invalid);
-        }
+    ) -> Result<(), Error> {
+        let dst = out.get_mut(..count).ok_or(Error::Invalid)?;
         let total = count.checked_mul(width).ok_or(Error::Invalid)?;
         let slice = buf.get(..total).ok_or(Error::Invalid)?;
         // SAFETY: Caller guarantees the first `total` bytes are initialized.
         let mut rest =
             unsafe { core::slice::from_raw_parts(slice.as_ptr().cast::<u8>(), total) };
-        let mut out = crate::wire::BoundedArray::default();
-        for _ in 0..count {
+        for slot in dst {
             let (element, next) = T::from_hci_bytes(rest).map_err(|_| Error::Invalid)?;
-            out.push(element).map_err(|_| Error::Invalid)?;
+            slot.write(element);
             rest = next;
         }
         if !rest.is_empty() {
             return Err(Error::Invalid);
         }
-        Ok(out)
+        Ok(())
     }
 
     /// Decode `count` little-endian scalars written by a direct C call into
-    /// `buf` into a [`BoundedArray`](crate::wire::BoundedArray).
+    /// `buf`, initializing the first `count` slots of `out`.
     ///
     /// # Safety
     ///
     /// The first `count` elements of `buf` must have been initialized by the
     /// stack function.
     #[inline]
-    pub unsafe fn decode_bounded_scalars<
+    pub unsafe fn decode_bounded_scalars_into<
         S: Copy,
         T: Copy + for<'de> FromHciBytes<'de>,
         const N: usize,
         const MAX_LEN: usize,
     >(
+        out: &mut [MaybeUninit<T>; MAX_LEN],
         buf: &[MaybeUninit<S>],
         count: usize,
         to_le_bytes: fn(S) -> [u8; N],
-    ) -> Result<crate::wire::BoundedArray<T, MAX_LEN>, Error> {
-        if count > MAX_LEN {
-            return Err(Error::Invalid);
-        }
+    ) -> Result<(), Error> {
+        let dst = out.get_mut(..count).ok_or(Error::Invalid)?;
         let slice = buf.get(..count).ok_or(Error::Invalid)?;
-        let mut out = crate::wire::BoundedArray::default();
-        for slot in slice {
+        for (dst_slot, src_slot) in dst.iter_mut().zip(slice) {
             // SAFETY: Caller guarantees the first `count` slots are initialized.
-            let raw = unsafe { slot.assume_init() };
+            let raw = unsafe { src_slot.assume_init() };
             let bytes = to_le_bytes(raw);
             let value = T::from_hci_bytes_complete(&bytes).map_err(|_| Error::Invalid)?;
-            out.push(value).map_err(|_| Error::Invalid)?;
+            dst_slot.write(value);
         }
-        Ok(out)
+        Ok(())
     }
 
     /// Decode a fixed array of little-endian scalars into `[T; LEN]`.

@@ -545,15 +545,18 @@ pub(crate) fn expand_declared(
                         let field_name = &field.name;
                         let count_var = count_of(field);
                         let cap = usize::from(*capacity);
+                        let out = format_ident!("o{index}");
                         let len_var = format_ident!("__{}_len", field_name);
                         outputs.push(quote! {
-                            let mut #field_name = ::stm32wb_hci::wire::BoundedArray::<u8, #cap>::default();
+                            let mut #out = [const { ::core::mem::MaybeUninit::<u8>::uninit() }; #cap];
                         });
-                        c_args.push(quote!(#field_name.as_mut_ptr()));
+                        c_args.push(quote!(#out.as_mut_ptr().cast::<u8>()));
                         decodes.push(quote! {
                             let #len_var = d::count(#count_var, #cap)?;
                             // SAFETY: The stack function returned success and wrote `#len_var <= #cap` bytes.
-                            unsafe { #field_name.set_len(#len_var) };
+                            let #field_name = unsafe {
+                                ::stm32wb_hci::wire::BoundedArray::<u8, #cap>::from_uninit(#out, #len_var)
+                            };
                         });
                         ret_field_inits.push(field_name);
                     }
@@ -567,6 +570,7 @@ pub(crate) fn expand_declared(
                         let cap = usize::from(*capacity);
                         let elem_width = usize::from(*width);
                         let len_var = format_ident!("__{}_len", field_name);
+                        let out = format_ident!("o{index}");
                         match &member.ty {
                             FieldType::Counted {
                                 element: Element::Scalar(scalar),
@@ -575,27 +579,34 @@ pub(crate) fn expand_declared(
                                 let scalar_ty = rust_scalar(*scalar);
                                 if is_ident(ty, scalar.name()) {
                                     outputs.push(quote! {
-                                        let mut #field_name = ::stm32wb_hci::wire::BoundedArray::<#scalar_ty, #cap>::default();
-                                    });
-                                    c_args.push(quote!(#field_name.as_mut_ptr()));
-                                    decodes.push(quote! {
-                                        let #len_var = d::count(#count_var, #cap)?;
-                                        unsafe { #field_name.set_len(#len_var) };
-                                    });
-                                } else {
-                                    let out = format_ident!("o{index}");
-                                    outputs.push(quote! {
                                         let mut #out = [const { ::core::mem::MaybeUninit::<#scalar_ty>::uninit() }; #cap];
                                     });
                                     c_args.push(quote!(#out.as_mut_ptr().cast::<#scalar_ty>()));
                                     decodes.push(quote! {
                                         let #len_var = d::count(#count_var, #cap)?;
                                         let #field_name = unsafe {
-                                            d::decode_bounded_scalars::<#scalar_ty, #ty, #elem_width, #cap>(
+                                            ::stm32wb_hci::wire::BoundedArray::<#scalar_ty, #cap>::from_uninit(#out, #len_var)
+                                        };
+                                    });
+                                } else {
+                                    let decoded = format_ident!("d{index}");
+                                    outputs.push(quote! {
+                                        let mut #out = [const { ::core::mem::MaybeUninit::<#scalar_ty>::uninit() }; #cap];
+                                    });
+                                    c_args.push(quote!(#out.as_mut_ptr().cast::<#scalar_ty>()));
+                                    decodes.push(quote! {
+                                        let #len_var = d::count(#count_var, #cap)?;
+                                        let mut #decoded = [const { ::core::mem::MaybeUninit::<#ty>::uninit() }; #cap];
+                                        unsafe {
+                                            d::decode_bounded_scalars_into::<#scalar_ty, #ty, #elem_width, #cap>(
+                                                &mut #decoded,
                                                 &#out,
                                                 #len_var,
                                                 #scalar_ty::to_le_bytes,
-                                            )?
+                                            )?;
+                                        }
+                                        let #field_name = unsafe {
+                                            ::stm32wb_hci::wire::BoundedArray::<#ty, #cap>::from_uninit(#decoded, #len_var)
                                         };
                                     });
                                 }
@@ -605,15 +616,24 @@ pub(crate) fn expand_declared(
                                 ..
                             } => {
                                 let total = cap * elem_width;
-                                let out = format_ident!("o{index}");
+                                let decoded = format_ident!("d{index}");
                                 outputs.push(quote! {
                                     let mut #out = [const { ::core::mem::MaybeUninit::<u8>::uninit() }; #total];
                                 });
                                 c_args.push(quote!(#out.as_mut_ptr().cast::<u8>()));
                                 decodes.push(quote! {
                                     let #len_var = d::count(#count_var, #cap)?;
+                                    let mut #decoded = [const { ::core::mem::MaybeUninit::<#ty>::uninit() }; #cap];
+                                    unsafe {
+                                        d::decode_bounded_into::<#ty, #cap>(
+                                            &mut #decoded,
+                                            &#out,
+                                            #len_var,
+                                            #elem_width,
+                                        )?;
+                                    }
                                     let #field_name = unsafe {
-                                        d::decode_bounded::<#ty, #cap>(&#out, #len_var, #elem_width)?
+                                        ::stm32wb_hci::wire::BoundedArray::<#ty, #cap>::from_uninit(#decoded, #len_var)
                                     };
                                 });
                             }
@@ -1207,9 +1227,8 @@ mod tests {
         assert!(tokens.contains("Direct for HalEadEncryptDecrypt"), "{tokens}");
         assert!(tokens.contains("p . key . as_ptr ()"), "{tokens}");
         assert!(tokens.contains("p . in_data . as_ptr ()"), "{tokens}");
-        assert!(tokens.contains("out_data . as_mut_ptr ()"), "{tokens}");
-        assert!(tokens.contains("out_data . set_len"), "{tokens}");
-        assert!(tokens.contains("Ok (HalEadData { out_data })"), "{tokens}");
+        assert!(tokens.contains("MaybeUninit :: < u8 > :: uninit ()"), "{tokens}");
+        assert!(tokens.contains("from_uninit"), "{tokens}");
         assert!(!tokens.contains("d :: Reader"), "{tokens}");
         assert!(!tokens.contains("d :: Writer"), "{tokens}");
     }
