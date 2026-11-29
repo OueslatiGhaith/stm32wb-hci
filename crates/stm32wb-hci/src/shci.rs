@@ -385,7 +385,15 @@ mod tests {
         let (bytes, len) = encode(&FusFwUpgrade::try_new(Some(0x0808_0000), None).unwrap());
         assert_eq!(bytes[..len], [0x00, 0x00, 0x08, 0x08]);
 
-        let command = FusFwUpgrade::try_new(Some(0x0808_0000), Some(0x080C_0000)).unwrap();
+        let command = FusFwUpgrade::try_from(FusFwUpgradeParams {
+            fw_src_add: Some(0x0808_0000),
+            fw_dest_add: Some(0x080C_0000),
+        })
+        .unwrap();
+        assert_eq!(
+            command,
+            FusFwUpgrade::try_new(Some(0x0808_0000), Some(0x080C_0000)).unwrap()
+        );
         let (bytes, len) = encode(&command);
         assert_eq!(
             bytes[..len],
@@ -393,7 +401,10 @@ mod tests {
         );
 
         assert_eq!(
-            FusFwUpgrade::try_new(None, Some(0x080C_0000)),
+            FusFwUpgrade::try_from(FusFwUpgradeParams {
+                fw_src_add: None,
+                fw_dest_add: Some(0x080C_0000),
+            }),
             Err(crate::wire::OmittedBefore {
                 field: "fw_dest_add",
                 omitted: "fw_src_add",

@@ -488,14 +488,18 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
         .cfg
         .as_ref()
         .map(|predicate| quote!(#[cfg(#predicate)]));
-    let returns_tokens = match (&returned, facts.completion) {
+    let return_type = match (&returned, facts.completion) {
         (Some((returns, _)), _) => {
             let returns_name = &returns.name;
-            quote!(Return = #returns_name;)
+            Some(quote!(#returns_name))
         }
-        (None, Completion::CommandComplete) => quote!(Return = ();),
-        (None, Completion::CommandStatus) => quote!(),
+        (None, Completion::CommandComplete) => Some(quote!(())),
+        (None, Completion::CommandStatus) => None,
     };
+    let returns_tokens = return_type
+        .as_ref()
+        .map(|ty| quote!(Return = #ty;))
+        .unwrap_or_default();
     // No return parameter addresses a bearer.
     let no_bearers = [BearerGroup {
         positions: Vec::new(),
@@ -579,7 +583,7 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
             Declares::Cmd {
                 group: opcode_group(facts.opcode),
                 ocf: facts.opcode & 0x03FF,
-                returns: &returns_tokens,
+                return_type,
             },
         )?
     };
@@ -807,18 +811,18 @@ fn return_struct(
     }
 }
 
-/// A command with parameters. bt-hci's cmd! provides the command itself; the
-/// parameters get their own encoding instead of bt-hci's packed structs,
-/// which require every field to have a fixed memory layout. The encoding
-/// follows the catalog order, writes array fields one element at a time,
-/// writes each derived member (the count of a variable-length field or the
-/// selector of a union) from the field it serves, and comes with a
-/// constructor enforcing the catalog's capacities.
+/// A command with parameters. The parameters get their own encoding instead of
+/// bt-hci's packed structs, which require every field to have a fixed memory
+/// layout. The encoding follows the catalog order, writes array fields one
+/// element at a time, writes each derived member (the count of a
+/// variable-length field or the selector of a union) from the field it serves,
+/// and validates capacities and optional parameter order in `TryFrom` (and
+/// `try_new`) while keeping the parameter struct's fields public.
 fn encoded_command(
     input: &Input,
     slots: &[Slot<'_>],
     cfg: &Option<TokenStream>,
-    declares: Declares<'_>,
+    declares: Declares,
 ) -> syn::Result<TokenStream> {
     let name = &input.params.name;
     let params_name = format_ident!("{name}Params");
@@ -939,10 +943,10 @@ fn encoded_command(
                 let label = field.to_string();
                 let capacity = usize::from(*capacity);
                 Some(quote! {
-                    if #field.len() > #capacity {
+                    if params.#field.len() > #capacity {
                         return Err(::stm32wb_hci::wire::TooLong {
                             field: #label,
-                            len: #field.len(),
+                            len: params.#field.len(),
                             capacity: #capacity,
                         });
                     }
@@ -980,7 +984,7 @@ fn encoded_command(
             let (omitted, field) = (pair[0], pair[1]);
             let (omitted_label, field_label) = (omitted.to_string(), field.to_string());
             quote! {
-                if #field.is_some() && #omitted.is_none() {
+                if params.#field.is_some() && params.#omitted.is_none() {
                     return Err(::stm32wb_hci::wire::OmittedBefore {
                         field: #field_label,
                         omitted: #omitted_label,
@@ -996,100 +1000,186 @@ fn encoded_command(
              supported yet",
         ));
     }
-    let constructor = if !gaps.is_empty() {
-        quote! {
-            /// Build the command, rejecting an optional parameter supplied
-            /// after an omitted one: the parameters stop at the first one
-            /// omitted.
-            #[allow(clippy::too_many_arguments)]
-            pub fn try_new(
-                #(#names: #types),*
-            ) -> Result<Self, ::stm32wb_hci::wire::OmittedBefore> {
-                #(#gaps)*
-                Ok(Self::from(#params_name { #(#names),* }))
-            }
-        }
-    } else if checks.is_empty() {
-        quote! {
-            /// Create a new instance of the command.
-            #[allow(clippy::too_many_arguments)]
-            pub fn new(#(#names: #types),*) -> Self {
-                Self::from(#params_name { #(#names),* })
-            }
-        }
-    } else {
-        quote! {
-            /// Build the command, rejecting variable-length fields longer than
-            /// the capacity the catalog declares for them, or parameters
-            /// longer than 255 bytes together.
-            #[allow(clippy::too_many_arguments)]
-            pub fn try_new(#(#names: #types),*) -> Result<Self, ::stm32wb_hci::wire::TooLong> {
-                #(#checks)*
-                let params = #params_name { #(#names),* };
-                #total_check
-                Ok(Self::from(params))
-            }
-        }
-    };
-    // Fields are public unless the constructor checks them.
-    let visibility = if checks.is_empty() && gaps.is_empty() {
-        quote!(pub)
-    } else {
-        quote!()
-    };
-    let params_doc = if !gaps.is_empty() {
-        format!(
-            "Parameters of [`{name}`], built by [`{name}::try_new`] without an optional \
-             parameter after an omitted one."
+    let (conversion, constructor, params_doc) = if !gaps.is_empty() {
+        (
+            quote! {
+                #cfg
+                impl #generics ::core::convert::TryFrom<#params_name #generics> for #name #generics {
+                    type Error = ::stm32wb_hci::wire::OmittedBefore;
+
+                    fn try_from(params: #params_name #generics) -> Result<Self, Self::Error> {
+                        #(#gaps)*
+                        Ok(Self(params))
+                    }
+                }
+            },
+            quote! {
+                /// Build the command, rejecting an optional parameter supplied
+                /// after an omitted one: the parameters stop at the first one
+                /// omitted.
+                #[allow(clippy::too_many_arguments)]
+                pub fn try_new(
+                    #(#names: #types),*
+                ) -> Result<Self, ::stm32wb_hci::wire::OmittedBefore> {
+                    <Self as ::core::convert::TryFrom<_>>::try_from(#params_name { #(#names),* })
+                }
+            },
+            format!(
+                "Parameters of [`{name}`], validated by [`{name}::try_new`] or [`TryFrom`] \
+                 so no optional parameter follows an omitted one."
+            ),
         )
     } else if checks.is_empty() {
-        format!("Parameters of [`{name}`], built by [`{name}::new`].")
+        (
+            quote! {
+                #cfg
+                impl #generics ::core::convert::From<#params_name #generics> for #name #generics {
+                    fn from(params: #params_name #generics) -> Self {
+                        Self(params)
+                    }
+                }
+            },
+            quote! {
+                /// Create a new instance of the command.
+                #[allow(clippy::too_many_arguments)]
+                pub fn new(#(#names: #types),*) -> Self {
+                    <Self as ::core::convert::From<_>>::from(#params_name { #(#names),* })
+                }
+            },
+            format!("Parameters of [`{name}`], built by [`{name}::new`] or [`From`]."),
+        )
     } else {
-        format!(
-            "Parameters of [`{name}`], built by [`{name}::try_new`] within the catalog's \
-             capacities."
+        (
+            quote! {
+                #cfg
+                impl #generics ::core::convert::TryFrom<#params_name #generics> for #name #generics {
+                    type Error = ::stm32wb_hci::wire::TooLong;
+
+                    fn try_from(params: #params_name #generics) -> Result<Self, Self::Error> {
+                        #(#checks)*
+                        #total_check
+                        Ok(Self(params))
+                    }
+                }
+            },
+            quote! {
+                /// Build the command, rejecting variable-length fields longer than
+                /// the capacity the catalog declares for them, or parameters
+                /// longer than 255 bytes together.
+                #[allow(clippy::too_many_arguments)]
+                pub fn try_new(#(#names: #types),*) -> Result<Self, ::stm32wb_hci::wire::TooLong> {
+                    <Self as ::core::convert::TryFrom<_>>::try_from(#params_name { #(#names),* })
+                }
+            },
+            format!(
+                "Parameters of [`{name}`], validated by [`{name}::try_new`] or [`TryFrom`] \
+                 against the catalog's capacities."
+            ),
         )
     };
     let attrs = &input.attrs;
-    let command = match declares {
-        // The BASE arm declares the command without the `new(params)`
-        // constructor, which the parameters' private fields make unusable.
+    let command_traits = match declares {
         Declares::Cmd {
             group,
             ocf,
-            returns,
-        } => quote! {
-            #cfg
-            ::bt_hci::cmd::cmd! {
-                BASE
-                #(#attrs)*
-                #name(#group, #ocf) {
-                    Params #generics = #params_name #generics;
-                    #returns
-                }
-            }
+            return_type,
+        } => {
+            let completion = match return_type {
+                Some(ret) => quote! {
+                    #cfg
+                    impl #generics ::bt_hci::cmd::SyncCmd for #name #generics {
+                        type Return = #ret;
+                        type Handle = ();
+                        type ReturnBuf = [u8; <#ret as ::bt_hci::ReadHci>::MAX_LEN];
 
-            #cfg
-            impl #generics ::stm32wb_hci::catalog::Supported for #name #generics {}
-        },
+                        fn param_handle(&self) {}
+
+                        fn return_handle(
+                            _data: &[u8],
+                        ) -> Result<Self::Handle, ::bt_hci::FromHciBytesError> {
+                            Ok(())
+                        }
+                    }
+                },
+                None => quote! {
+                    #cfg
+                    impl #generics ::bt_hci::cmd::AsyncCmd for #name #generics {}
+                },
+            };
+            quote! {
+                #cfg
+                impl #generics ::bt_hci::cmd::Cmd for #name #generics {
+                    const OPCODE: ::bt_hci::cmd::Opcode =
+                        ::bt_hci::cmd::Opcode::new(::bt_hci::cmd::OpcodeGroup::#group, #ocf);
+                    type Params = #params_name #generics;
+
+                    fn params(&self) -> &Self::Params {
+                        &self.0
+                    }
+                }
+
+                #cfg
+                impl #generics ::bt_hci_transport::PacketToController for #name #generics {
+                    const KIND: ::bt_hci_transport::PacketKind =
+                        ::bt_hci_transport::PacketKind::Cmd;
+
+                    #[inline(always)]
+                    fn size(&self) -> usize {
+                        <Self as ::bt_hci::WriteHci>::size(self)
+                    }
+
+                    fn write_hci<W: ::embedded_io::Write>(
+                        &self,
+                        writer: W,
+                    ) -> Result<(), W::Error> {
+                        <Self as ::bt_hci::WriteHci>::write_hci(self, writer)
+                    }
+
+                    async fn write_hci_async<W: ::embedded_io_async::Write>(
+                        &self,
+                        writer: W,
+                    ) -> Result<(), W::Error> {
+                        <Self as ::bt_hci::WriteHci>::write_hci_async(self, writer).await
+                    }
+                }
+
+                #cfg
+                impl #generics ::bt_hci::WriteHci for #name #generics {
+                    #[inline(always)]
+                    fn size(&self) -> usize {
+                        <#params_name #generics as ::bt_hci::WriteHci>::size(&self.0) + 3
+                    }
+
+                    fn write_hci<W: ::embedded_io::Write>(
+                        &self,
+                        mut writer: W,
+                    ) -> Result<(), W::Error> {
+                        writer.write_all(&<Self as ::bt_hci::cmd::Cmd>::header(self))?;
+                        <#params_name #generics as ::bt_hci::WriteHci>::write_hci(&self.0, writer)
+                    }
+
+                    async fn write_hci_async<W: ::embedded_io_async::Write>(
+                        &self,
+                        mut writer: W,
+                    ) -> Result<(), W::Error> {
+                        writer.write_all(&<Self as ::bt_hci::cmd::Cmd>::header(self)).await?;
+                        <#params_name #generics as ::bt_hci::WriteHci>::write_hci_async(
+                            &self.0, writer,
+                        )
+                        .await
+                    }
+                }
+
+                #completion
+
+                #cfg
+                impl #generics ::stm32wb_hci::catalog::Supported for #name #generics {}
+            }
+        }
         Declares::System {
             opcode,
             return_type,
         } => quote! {
-            #cfg
-            #(#attrs)*
-            #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-            #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-            #[repr(transparent)]
-            pub struct #name #generics(#params_name #generics);
-
-            #cfg
-            impl #generics ::core::convert::From<#params_name #generics> for #name #generics {
-                fn from(params: #params_name #generics) -> Self {
-                    Self(params)
-                }
-            }
-
             #cfg
             impl #generics ::stm32wb_hci::wire::SystemCommand for #name #generics {
                 const OPCODE: u16 = #opcode;
@@ -1108,7 +1198,7 @@ fn encoded_command(
         #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
         #[cfg_attr(feature = "defmt", derive(defmt::Format))]
         pub struct #params_name #generics {
-            #(#visibility #names: #types,)*
+            #(pub #names: #types,)*
         }
 
         #cfg
@@ -1132,7 +1222,16 @@ fn encoded_command(
             }
         }
 
-        #command
+        #cfg
+        #(#attrs)*
+        #[repr(transparent)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+        pub struct #name #generics(#params_name #generics);
+
+        #command_traits
+
+        #conversion
 
         #cfg
         impl #generics #name #generics {
@@ -1142,15 +1241,15 @@ fn encoded_command(
 }
 
 /// How `encoded_command` declares the command around its parameters.
-enum Declares<'t> {
-    /// A bt-hci command, with its opcode group and its `Return = ...;` for
-    /// `cmd!`.
+enum Declares {
+    /// A bt-hci command, with its opcode group, OCF, and return type (`None`
+    /// for Command Status commands).
     Cmd {
         group: Ident,
         ocf: u16,
-        returns: &'t TokenStream,
+        return_type: Option<TokenStream>,
     },
-    /// A system command, with its return type.
+    /// A system command, with its opcode and return type.
     System {
         opcode: u16,
         return_type: TokenStream,
@@ -2908,13 +3007,12 @@ mod tests {
              }",
         )
         .unwrap();
-        assert!(tokens.contains("cmd !"), "{tokens}");
         assert!(
-            tokens.contains("HalSetRadioActivityMask (VENDOR_SPECIFIC , 24u16)"),
+            tokens.contains("Opcode :: new (:: bt_hci :: cmd :: OpcodeGroup :: VENDOR_SPECIFIC , 24u16)"),
             "{tokens}"
         );
         assert!(tokens.contains("HalSetRadioActivityMaskParams"), "{tokens}");
-        assert!(tokens.contains("Return = ()"), "{tokens}");
+        assert!(tokens.contains("type Return = () ;"), "{tokens}");
         assert!(tokens.contains("WIDTH == 2usize"), "{tokens}");
         assert!(
             tokens.matches("# [cfg (").count()
@@ -2922,6 +3020,10 @@ mod tests {
             "available on every STM32WB target: {tokens}"
         );
         assert!(tokens.contains("pub radio_activity_mask : u16"), "{tokens}");
+        assert!(
+            tokens.contains("From < HalSetRadioActivityMaskParams > for HalSetRadioActivityMask"),
+            "{tokens}"
+        );
         assert!(
             tokens.contains("pub fn new (radio_activity_mask : u16)"),
             "{tokens}"
@@ -3165,7 +3267,7 @@ mod tests {
     fn added_members_start_in_their_release() {
         let tokens = expand_str(&CONNECT_CONFIRM.replace("SINCE", "1.23.0")).unwrap();
         assert_eq!(
-            tokens.matches(":: bt_hci :: cmd :: cmd !").count(),
+            tokens.matches(":: bt_hci :: cmd :: Cmd for L2capCocConnectConfirm").count(),
             2,
             "{tokens}"
         );
@@ -3277,7 +3379,7 @@ mod tests {
         };
         let tokens = expand_str(&selective("1.17.0", "&'a [WhitelistEntry]")).unwrap();
         assert_eq!(
-            tokens.matches(":: bt_hci :: cmd :: cmd !").count(),
+            tokens.matches(":: bt_hci :: cmd :: Cmd for GapSelective").count(),
             2,
             "{tokens}"
         );
@@ -3384,12 +3486,26 @@ mod tests {
         )
         .unwrap();
         assert!(
-            tokens.contains("Params < 'a > = HalWriteConfigDataParams < 'a >"),
+            tokens.contains("type Params = HalWriteConfigDataParams < 'a > ;"),
+            "{tokens}"
+        );
+        assert!(tokens.contains("pub offset : u8"), "{tokens}");
+        assert!(tokens.contains("pub value : & 'a [u8]"), "{tokens}");
+        assert!(
+            tokens.contains(
+                "TryFrom < HalWriteConfigDataParams < 'a > > for HalWriteConfigData < 'a >"
+            ),
+            "{tokens}"
+        );
+        assert!(
+            !tokens.contains(
+                ":: From < HalWriteConfigDataParams < 'a > >"
+            ),
             "{tokens}"
         );
         assert!(tokens.contains("self . value . len () as u8"), "{tokens}");
         assert!(tokens.contains("fn try_new"), "{tokens}");
-        assert!(tokens.contains("value . len () > 253usize"), "{tokens}");
+        assert!(tokens.contains("params . value . len () > 253usize"), "{tokens}");
 
         let tokens = expand_str(
             "aci_l2cap_coc_tx_data => L2capCocTxData { channel_index: u8, data: &'a [u8] }",
@@ -3443,7 +3559,10 @@ mod tests {
             "{tokens}"
         );
         assert!(!tokens.contains("try_new"), "{tokens}");
-        assert!(tokens.contains("BASE"), "{tokens}");
+        assert!(
+            tokens.contains("From < GattAddServiceParams > for GattAddService"),
+            "{tokens}"
+        );
 
         let tokens = expand_str(
             "aci_gatt_include_service => GattIncludeService {
@@ -3554,7 +3673,16 @@ mod tests {
             "{tokens}"
         );
         assert!(
-            tokens.contains("if fw_dest_add . is_some () && fw_src_add . is_none ()"),
+            tokens.contains("if params . fw_dest_add . is_some () && params . fw_src_add . is_none ()"),
+            "{tokens}"
+        );
+        assert!(tokens.contains("pub fw_src_add : Option < u32 >"), "{tokens}");
+        assert!(
+            tokens.contains("TryFrom < FusFwUpgradeParams > for FusFwUpgrade"),
+            "{tokens}"
+        );
+        assert!(
+            !tokens.contains(":: From < FusFwUpgradeParams >"),
             "{tokens}"
         );
         assert!(
@@ -3955,7 +4083,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            tokens.contains("Disconnect (LINK_CONTROL , 6u16)"),
+            tokens.contains("Opcode :: new (:: bt_hci :: cmd :: OpcodeGroup :: LINK_CONTROL , 6u16)"),
             "{tokens}"
         );
         assert!(!tokens.contains("Return"), "{tokens}");
