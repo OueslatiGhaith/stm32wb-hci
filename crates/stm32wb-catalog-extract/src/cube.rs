@@ -9,10 +9,7 @@ use std::process::Command;
 use stm32wb_catalog::Version;
 use tempfile::TempDir;
 
-pub const BLE_CORE_DIR: &str = "Middlewares/ST/STM32_WPAN/ble/core";
-pub const SHCI_DIR: &str = "Middlewares/ST/STM32_WPAN/interface/patterns/ble_thread";
-pub const INTERFACE_DOCUMENT: &str =
-    "Middlewares/ST/STM32_WPAN/ble/core/doc/STM32WB_BLE_Wireless_Interface.html";
+pub const WPAN_DIR: &str = "Middlewares/ST/STM32_WPAN";
 pub const BINARIES_DIR: &str = "Projects/STM32WB_Copro_Wireless_Binaries";
 
 /// One tag of a local Cube clone, or the commit a tag pins a submodule at.

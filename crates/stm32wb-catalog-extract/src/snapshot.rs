@@ -12,10 +12,14 @@ use stm32wb_catalog::{
 
 use crate::c::{self, Shim};
 use crate::commands::{self, ExtractedCommand};
-use crate::cube::{BLE_CORE_DIR, CubeTag, INTERFACE_DOCUMENT, SHCI_DIR};
+use crate::cube::{CubeTag, WPAN_DIR};
 use crate::docs::{self, Key};
 use crate::events::{self, ExtractedEvent};
 use crate::{shci, statuses};
+
+const BLE_CORE_DIR: &str = "ble/core";
+const SHCI_DIR: &str = "interface/patterns/ble_thread";
+const INTERFACE_DOCUMENT: &str = "ble/core/doc/STM32WB_BLE_Wireless_Interface.html";
 
 /// HCI Command Complete and Command Status.
 pub const TRANSPORT_EVENTS: [(EventScope, u16); 2] =
@@ -167,12 +171,16 @@ pub fn extract(
     version: Version,
 ) -> Result<(Snapshot, Report)> {
     let tag = CubeTag::open(repository, version)?;
-    let tree = tag.materialize(&[BLE_CORE_DIR, SHCI_DIR])?;
-    let core = tree.path().join(BLE_CORE_DIR);
+    let (wpan, prefix) = tag.directory(WPAN_DIR)?;
+    let ble_core = format!("{prefix}{BLE_CORE_DIR}");
+    let shci = format!("{prefix}{SHCI_DIR}");
+    let interface_document = format!("{prefix}{INTERFACE_DOCUMENT}");
+    let tree = wpan.materialize(&[&ble_core, &shci])?;
+    let core = tree.path().join(&ble_core);
     let core_includes = [core.clone(), core.join("template")];
 
-    let mut sources = tag
-        .list(&format!("{BLE_CORE_DIR}/auto"))?
+    let mut sources = wpan
+        .list(&format!("{ble_core}/auto"))?
         .into_iter()
         .filter_map(|path| path.rsplit('/').next().map(str::to_owned))
         .filter(|file| file.ends_with(".c") && file != "ble_events.c")
@@ -226,7 +234,7 @@ pub fn extract(
         }
     }
 
-    let shci_dir = tree.path().join(SHCI_DIR);
+    let shci_dir = tree.path().join(&shci);
     let unit = c::parse(
         index,
         &shci_dir.join("shci/shci.h"),
@@ -267,8 +275,8 @@ pub fn extract(
         }
     }
 
-    let documented = docs::interface_availability(&tag, INTERFACE_DOCUMENT, Platform::Stm32wb)?;
-    let completions = docs::command_completions(&tag, INTERFACE_DOCUMENT)?;
+    let documented = docs::interface_availability(&wpan, &interface_document, Platform::Stm32wb)?;
+    let completions = docs::command_completions(&wpan, &interface_document)?;
     let mut matched = BTreeSet::new();
     let mut availability = |key: Key, name: &str| -> Result<Vec<Profile>> {
         let entry = documented
@@ -408,7 +416,7 @@ pub fn extract(
         binaries: docs::binaries(&tag)?,
         commands,
         events,
-        statuses: statuses::extract(&tag, &format!("{BLE_CORE_DIR}/ble_defs.h"))?,
+        statuses: statuses::extract(&wpan, &format!("{ble_core}/ble_defs.h"))?,
         struct_domains,
     };
     if snapshot.binaries.is_empty() {
