@@ -680,44 +680,84 @@ fn return_struct(
     });
     let reads = |asynchronous: bool| {
         let wait = asynchronous.then(|| quote!(.await));
-        slots
-            .iter()
-            .map(|slot| {
-                let (len, count) = match slot {
-                    Slot::Fixed { width, .. } => {
-                        let width = usize::from(*width);
-                        (quote!(#width), None)
-                    }
-                    Slot::Count { counted, scalar } => {
-                        let width = usize::from(scalar.width());
-                        let scalar = format_ident!("{}", scalar.name());
-                        (quote!(#width), Some((count_of(counted), scalar)))
-                    }
-                    Slot::Elements { field, element, .. } => {
-                        let count = count_of(field);
-                        let width = usize::from(element.width());
-                        (quote!(usize::from(#count) * #width), None)
-                    }
-                    Slot::Selector { .. } | Slot::Union { .. } | Slot::Optional { .. } => {
-            unreachable!("plan rejects unions and optional members in return parameters")
-        },
+        let mut stmts = Vec::new();
+        let mut fixed_len: usize = 0;
+        let mut counts: Vec<(usize, usize, Ident, Ident)> = Vec::new();
+
+        // Coalesce adjacent fixed-width slots (including counts, whose wire
+        // widths are static) into a single `read_exact` call so async return
+        // readers keep their state machines small.
+        let flush_fixed = |stmts: &mut Vec<TokenStream>,
+                           fixed_len: &mut usize,
+                           counts: &mut Vec<(usize, usize, Ident, Ident)>| {
+            let len = *fixed_len;
+            if len == 0 {
+                return;
+            }
+            let decode_counts = counts.drain(..).map(|(offset, end, count, scalar)| {
+                let slice = if offset == 0 && end == len {
+                    quote!(&buf[start..filled])
+                } else if offset == 0 {
+                    quote!(&buf[start..start + #end])
+                } else {
+                    quote!(&buf[start + #offset..start + #end])
                 };
-                let count = count.map(|(count, scalar)| {
-                    quote! {
-                        let (#count, _) =
-                            <#scalar as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes(&buf[start..filled])?;
-                    }
-                });
                 quote! {
-                    let start = filled;
-                    filled += #len;
-                    reader
-                        .read_exact(buf.get_mut(start..filled).ok_or(::bt_hci::ReadHciError::BufferTooSmall)?)
-                        #wait?;
-                    #count
+                    let (#count, _) =
+                        <#scalar as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes(#slice)?;
                 }
-            })
-            .collect::<Vec<_>>()
+            });
+            stmts.push(quote! {
+                let start = filled;
+                filled += #len;
+                reader
+                    .read_exact(
+                        buf.get_mut(start..filled)
+                            .ok_or(::bt_hci::ReadHciError::BufferTooSmall)?,
+                    )
+                    #wait?;
+                #(#decode_counts)*
+            });
+            *fixed_len = 0;
+        };
+
+        for slot in slots {
+            match slot {
+                Slot::Fixed { width, .. } => {
+                    fixed_len += usize::from(*width);
+                }
+                Slot::Count { counted, scalar } => {
+                    let offset = fixed_len;
+                    fixed_len += usize::from(scalar.width());
+                    counts.push((
+                        offset,
+                        fixed_len,
+                        count_of(counted),
+                        format_ident!("{}", scalar.name()),
+                    ));
+                }
+                Slot::Elements { field, element, .. } => {
+                    flush_fixed(&mut stmts, &mut fixed_len, &mut counts);
+                    let count = count_of(field);
+                    let width = usize::from(element.width());
+                    stmts.push(quote! {
+                        let start = filled;
+                        filled += usize::from(#count) * #width;
+                        reader
+                            .read_exact(
+                                buf.get_mut(start..filled)
+                                    .ok_or(::bt_hci::ReadHciError::BufferTooSmall)?,
+                            )
+                            #wait?;
+                    });
+                }
+                Slot::Selector { .. } | Slot::Union { .. } | Slot::Optional { .. } => {
+                    unreachable!("plan rejects unions and optional members in return parameters")
+                }
+            }
+        }
+        flush_fixed(&mut stmts, &mut fixed_len, &mut counts);
+        stmts
     };
     let (sync_reads, async_reads) = (reads(false), reads(true));
     let doc = format!("Return parameters of [`{command}`] after the status.");
@@ -2998,6 +3038,47 @@ mod tests {
 
         let error = expand_err("aci_hal_tone_stop => HalToneStop {} -> Nothing {}");
         assert!(error.contains("returns only a status"), "{error}");
+    }
+
+    #[test]
+    fn return_reads_coalesce_fixed_width_runs() {
+        let fixed_only = expand_str(
+            "aci_hal_get_anchor_period => HalGetAnchorPeriod {} -> HalAnchorPeriod {
+                 anchor_period: u32,
+                 max_free_slot: u32,
+             }",
+        )
+        .unwrap();
+        // One read_exact in `read_hci` and one in `read_hci_async`.
+        assert_eq!(fixed_only.matches("read_exact").count(), 2, "{fixed_only}");
+        assert!(fixed_only.contains("filled += 8usize"), "{fixed_only}");
+
+        let fixed_then_counted = expand_str(
+            "aci_gatt_read_handle_value => GattReadHandleValue {
+                 attr_handle: u16,
+                 offset: u16,
+                 value_length_requested: u16,
+             } -> GattHandleValue {
+                 length: u16,
+                 value: BoundedBytes<247>,
+             }",
+        )
+        .unwrap();
+        // Fixed `length` (2 bytes) + hidden `Value_Length` count (2 bytes)
+        // coalesce into one 4-byte read before reading the variable `value`.
+        assert_eq!(
+            fixed_then_counted.matches("read_exact").count(),
+            4,
+            "{fixed_then_counted}"
+        );
+        assert!(
+            fixed_then_counted.contains("filled += 4usize"),
+            "{fixed_then_counted}"
+        );
+        assert!(
+            fixed_then_counted.contains("& buf [start + 2usize .. start + 4usize]"),
+            "{fixed_then_counted}"
+        );
     }
 
     #[test]
