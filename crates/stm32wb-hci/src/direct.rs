@@ -57,6 +57,8 @@ impl From<bt_hci::param::Error> for Error {
 pub mod __private {
     //! What the generated [`Direct`](super::Direct) implementations call.
 
+    use core::mem::MaybeUninit;
+
     use bt_hci::{FromHciBytes, WriteHci};
 
     pub use super::Error;
@@ -65,6 +67,177 @@ pub mod __private {
     #[inline]
     pub fn status(status: u8) -> Result<(), Error> {
         super::Status::from(status).to_result().map_err(Error::Hci)
+    }
+
+    /// Encode a fixed-width value into an `N`-byte little-endian array.
+    #[inline]
+    pub fn to_fixed_bytes<const N: usize, T: WriteHci>(value: &T) -> Result<[u8; N], Error> {
+        let mut buf = [0u8; N];
+        let mut writer = &mut buf[..];
+        value.write_hci(&mut writer).map_err(|_| Error::Invalid)?;
+        if !writer.is_empty() {
+            return Err(Error::Invalid);
+        }
+        Ok(buf)
+    }
+
+    struct UninitWriter<'a> {
+        buf: &'a mut [MaybeUninit<u8>],
+        pos: usize,
+    }
+
+    impl embedded_io::ErrorType for UninitWriter<'_> {
+        type Error = embedded_io::SliceWriteError;
+    }
+
+    impl embedded_io::Write for UninitWriter<'_> {
+        #[inline]
+        fn write(&mut self, bytes: &[u8]) -> Result<usize, Self::Error> {
+            let end = self
+                .pos
+                .checked_add(bytes.len())
+                .ok_or(embedded_io::SliceWriteError::Full)?;
+            let dst = self
+                .buf
+                .get_mut(self.pos..end)
+                .ok_or(embedded_io::SliceWriteError::Full)?;
+            // SAFETY: `MaybeUninit<u8>` has the same layout as `u8`, and
+            // `bytes` and `dst` cannot overlap.
+            unsafe {
+                core::ptr::copy_nonoverlapping(
+                    bytes.as_ptr(),
+                    dst.as_mut_ptr().cast::<u8>(),
+                    bytes.len(),
+                );
+            }
+            self.pos = end;
+            Ok(bytes.len())
+        }
+
+        #[inline]
+        fn flush(&mut self) -> Result<(), Self::Error> {
+            Ok(())
+        }
+    }
+
+    /// Encode a union alternative into `buf`, returning a pointer to its
+    /// initialized wire bytes without zero-initializing the unused tail.
+    #[inline]
+    pub fn encode_union<const N: usize, T: WriteHci>(
+        value: &T,
+        buf: &mut [MaybeUninit<u8>; N],
+    ) -> Result<*const u8, Error> {
+        let mut writer = UninitWriter { buf, pos: 0 };
+        value.write_hci(&mut writer).map_err(|_| Error::Invalid)?;
+        Ok(buf.as_ptr().cast::<u8>())
+    }
+
+    /// Encode `values` of wire width `width` into the prefix of `buf`,
+    /// returning a pointer to the initialized bytes without zero-initializing
+    /// the unused tail.
+    #[inline]
+    pub fn encode_slice<T: WriteHci>(
+        values: &[T],
+        width: usize,
+        buf: &mut [MaybeUninit<u8>],
+    ) -> Result<*const u8, Error> {
+        let total = values.len().checked_mul(width).ok_or(Error::Invalid)?;
+        let dst = buf.get_mut(..total).ok_or(Error::Invalid)?;
+        let mut writer = UninitWriter { buf: dst, pos: 0 };
+        for value in values {
+            value.write_hci(&mut writer).map_err(|_| Error::Invalid)?;
+        }
+        if writer.pos != total {
+            return Err(Error::Invalid);
+        }
+        Ok(buf.as_ptr().cast::<u8>())
+    }
+
+    /// Decode `count` consecutive `width`-byte elements written by a direct C
+    /// call into `buf` into a [`BoundedArray`](crate::wire::BoundedArray).
+    ///
+    /// # Safety
+    ///
+    /// The first `count * width` bytes of `buf` must have been initialized by
+    /// the stack function.
+    #[inline]
+    pub unsafe fn decode_bounded<T: Copy + for<'de> FromHciBytes<'de>, const MAX_LEN: usize>(
+        buf: &[MaybeUninit<u8>],
+        count: usize,
+        width: usize,
+    ) -> Result<crate::wire::BoundedArray<T, MAX_LEN>, Error> {
+        if count > MAX_LEN {
+            return Err(Error::Invalid);
+        }
+        let total = count.checked_mul(width).ok_or(Error::Invalid)?;
+        let slice = buf.get(..total).ok_or(Error::Invalid)?;
+        // SAFETY: Caller guarantees the first `total` bytes are initialized.
+        let mut rest =
+            unsafe { core::slice::from_raw_parts(slice.as_ptr().cast::<u8>(), total) };
+        let mut out = crate::wire::BoundedArray::default();
+        for _ in 0..count {
+            let (element, next) = T::from_hci_bytes(rest).map_err(|_| Error::Invalid)?;
+            out.push(element).map_err(|_| Error::Invalid)?;
+            rest = next;
+        }
+        if !rest.is_empty() {
+            return Err(Error::Invalid);
+        }
+        Ok(out)
+    }
+
+    /// Decode `count` little-endian scalars written by a direct C call into
+    /// `buf` into a [`BoundedArray`](crate::wire::BoundedArray).
+    ///
+    /// # Safety
+    ///
+    /// The first `count` elements of `buf` must have been initialized by the
+    /// stack function.
+    #[inline]
+    pub unsafe fn decode_bounded_scalars<
+        S: Copy,
+        T: Copy + for<'de> FromHciBytes<'de>,
+        const N: usize,
+        const MAX_LEN: usize,
+    >(
+        buf: &[MaybeUninit<S>],
+        count: usize,
+        to_le_bytes: fn(S) -> [u8; N],
+    ) -> Result<crate::wire::BoundedArray<T, MAX_LEN>, Error> {
+        if count > MAX_LEN {
+            return Err(Error::Invalid);
+        }
+        let slice = buf.get(..count).ok_or(Error::Invalid)?;
+        let mut out = crate::wire::BoundedArray::default();
+        for slot in slice {
+            // SAFETY: Caller guarantees the first `count` slots are initialized.
+            let raw = unsafe { slot.assume_init() };
+            let bytes = to_le_bytes(raw);
+            let value = T::from_hci_bytes_complete(&bytes).map_err(|_| Error::Invalid)?;
+            out.push(value).map_err(|_| Error::Invalid)?;
+        }
+        Ok(out)
+    }
+
+    /// Decode a fixed array of little-endian scalars into `[T; LEN]`.
+    #[inline]
+    pub fn decode_scalar_array<
+        S: Copy,
+        T: Copy + for<'de> FromHciBytes<'de>,
+        const W: usize,
+        const LEN: usize,
+    >(
+        values: &[S; LEN],
+        to_le_bytes: fn(S) -> [u8; W],
+    ) -> Result<[T; LEN], Error> {
+        let mut out = [const { MaybeUninit::<T>::uninit() }; LEN];
+        for (dst, &src) in out.iter_mut().zip(values) {
+            let bytes = to_le_bytes(src);
+            let value = T::from_hci_bytes_complete(&bytes).map_err(|_| Error::Invalid)?;
+            dst.write(value);
+        }
+        // SAFETY: Every slot of `out` was initialized above, and `T: Copy`.
+        Ok(unsafe { out.as_ptr().cast::<[T; LEN]>().read() })
     }
 
     /// Reads a command's parameters, as bt-hci encodes them, member by member.

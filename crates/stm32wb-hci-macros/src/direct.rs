@@ -18,7 +18,8 @@ use stm32wb_catalog::{
 };
 
 use crate::cfg;
-use crate::parse::Targets;
+use crate::parse::{Fields, InputField, Targets};
+use crate::plan::{ElementType, Slot, array_element};
 
 /// The lifetimes `types` mention, as generics.
 pub(crate) fn lifetime_generics<'a>(
@@ -185,15 +186,26 @@ pub(crate) fn expand_extern(c_name: &syn::Ident) -> syn::Result<TokenStream> {
     Ok(tokens)
 }
 
-/// Mark the STM32WBA catalog command `c_name` as having a hand-written
-/// `Direct` implementation, satisfying `catalog_complete!`'s direct check.
+/// Mark the STM32WBA catalog command `c_name` as having a `Direct`
+/// implementation, satisfying `catalog_complete!`'s direct check.
 pub(crate) fn expand_implemented(c_name: &syn::Ident) -> syn::Result<TokenStream> {
     let error = |message: String| syn::Error::new(c_name.span(), message);
     let name = c_name.to_string();
     let bundled = stm32wb_catalog::bundled(Platform::Stm32wba)
         .map_err(|failure| error(format!("the bundled catalog is invalid: {failure}")))?;
-    let entries = crate::complete::entries(bundled, crate::complete::Kind::Command, &name)
-        .map_err(|failure| error(failure.to_string()))?;
+    expand_implemented_in(bundled, &name, c_name.span())
+}
+
+pub(crate) fn expand_implemented_in(
+    bundled: &Bundled,
+    c_name: &str,
+    span: Span,
+) -> syn::Result<TokenStream> {
+    if bundled.catalog.platform != Platform::Stm32wba {
+        return Ok(TokenStream::new());
+    }
+    let entries = crate::complete::entries(bundled, crate::complete::Kind::Command, c_name)
+        .map_err(|failure| syn::Error::new(span, failure.to_string()))?;
     Ok(entries
         .into_iter()
         .map(|(entry, targets)| {
@@ -205,6 +217,579 @@ pub(crate) fn expand_implemented(c_name: &syn::Ident) -> syn::Result<TokenStream
             }
         })
         .collect())
+}
+
+/// The zero-copy `Direct` implementation for a `vendor_command!` or
+/// `standard_command!` variant on STM32WBA.
+///
+/// Unlike [`expand`] (which bridges opaque `bt-hci` command types through a
+/// `Reader`/`Writer` byte buffer), this passes declared parameter struct
+/// fields straight into the C stack function and writes return parameters
+/// directly into the return struct and `BoundedArray` storage.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn expand_declared(
+    c_name: &syn::Ident,
+    name: &syn::Ident,
+    params_fields: &Fields,
+    params_slots: &[Slot<'_>],
+    params_members: &[Field],
+    returns: Option<(&Fields, &[Slot<'_>])>,
+    returns_members: &[Field],
+    completion: Completion,
+    variant_cfg: &Option<TokenStream>,
+    signatures: &[(&DirectSignature, TokenStream)],
+) -> syn::Result<TokenStream> {
+    if signatures.is_empty() {
+        return Ok(TokenStream::new());
+    }
+    let error = |message: String| syn::Error::new(c_name.span(), format!("{c_name}: {message}"));
+    let function = format_ident!("{c_name}");
+    let expected_arity = signatures[0].0.params.len();
+    for (signature, _) in &signatures[1..] {
+        if signature.params.len() != expected_arity {
+            return Err(error(format!(
+                "direct signature {} takes {} parameters, expected {expected_arity}",
+                signature.symbol,
+                signature.params.len()
+            )));
+        }
+    }
+
+    let extern_decls = if signatures.len() == 1 {
+        extern_fn(signatures[0].0, &function)
+    } else {
+        signatures
+            .iter()
+            .map(|(signature, predicate)| {
+                let decl = extern_fn(signature, &function);
+                quote! {
+                    #[cfg(#predicate)]
+                    #decl
+                }
+            })
+            .collect()
+    };
+
+    let mut setup = Vec::new();
+    let mut c_args = Vec::new();
+    let mut echo_bytes: BTreeMap<&str, TokenStream> = BTreeMap::new();
+    if !params_slots.is_empty() {
+        setup.push(quote!(let p = ::bt_hci::cmd::Cmd::params(self);));
+    }
+
+    for (index, (slot, member)) in params_slots.iter().zip(params_members).enumerate() {
+        match slot {
+            Slot::Count { counted, scalar } => {
+                let counted_name = &counted.name;
+                let scalar_ty = rust_scalar(*scalar);
+                let arg = format_ident!("p{index}");
+                setup.push(quote!(let #arg = p.#counted_name.len() as #scalar_ty;));
+                c_args.push(quote!(#arg));
+                echo_bytes.insert(member.name.as_str(), quote!(&#arg.to_le_bytes()));
+            }
+            Slot::Selector { union, scalar } => {
+                let union_name = &union.name;
+                let union_ty = &union.ty;
+                let scalar_ty = rust_scalar(*scalar);
+                let arg = format_ident!("p{index}");
+                setup.push(quote! {
+                    let #arg = <#union_ty as ::stm32wb_hci::wire::HciWireUnion>::selector(
+                        &p.#union_name,
+                    ) as #scalar_ty;
+                });
+                c_args.push(quote!(#arg));
+                echo_bytes.insert(member.name.as_str(), quote!(&#arg.to_le_bytes()));
+            }
+            Slot::Union {
+                field, variants, ..
+            } => {
+                let field_name = &field.name;
+                let max_width = variants
+                    .iter()
+                    .map(|variant| usize::from(variant.width))
+                    .max()
+                    .unwrap_or(0);
+                let buf = format_ident!("u{index}");
+                let arg = format_ident!("p{index}");
+                setup.push(quote! {
+                    let mut #buf = [const { ::core::mem::MaybeUninit::<u8>::uninit() }; #max_width];
+                    let #arg = d::encode_union(&p.#field_name, &mut #buf)?;
+                });
+                c_args.push(quote!(#arg));
+            }
+            Slot::Elements {
+                field,
+                element: ElementType::Byte,
+                ..
+            } => {
+                let field_name = &field.name;
+                c_args.push(quote!(p.#field_name.as_ptr()));
+            }
+            Slot::Elements {
+                field,
+                capacity,
+                element: ElementType::Typed { ty, width, .. },
+            } => {
+                let field_name = &field.name;
+                let capacity = usize::from(*capacity);
+                let elem_width = usize::from(*width);
+                match &member.ty {
+                    FieldType::Counted {
+                        element: Element::Scalar(scalar),
+                        ..
+                    } => {
+                        if is_ident(ty, scalar.name()) {
+                            c_args.push(quote!(p.#field_name.as_ptr()));
+                        } else {
+                            let scalar_ty = rust_scalar(*scalar);
+                            let buf = format_ident!("s{index}");
+                            setup.push(quote! {
+                                if p.#field_name.len() > #capacity {
+                                    return Err(d::Error::Invalid);
+                                }
+                                let mut #buf = [const { ::core::mem::MaybeUninit::<#scalar_ty>::uninit() }; #capacity];
+                                for (dst, src) in #buf.iter_mut().zip(p.#field_name.iter()) {
+                                    dst.write(#scalar_ty::from_le_bytes(
+                                        d::to_fixed_bytes::<#elem_width, _>(src)?,
+                                    ));
+                                }
+                            });
+                            c_args.push(quote!(#buf.as_ptr().cast::<#scalar_ty>()));
+                        }
+                    }
+                    FieldType::Counted {
+                        element: Element::Struct(_),
+                        ..
+                    } => {
+                        let total = capacity * elem_width;
+                        let buf = format_ident!("s{index}");
+                        let arg = format_ident!("p{index}");
+                        setup.push(quote! {
+                            let mut #buf = [const { ::core::mem::MaybeUninit::<u8>::uninit() }; #total];
+                            let #arg = d::encode_slice(p.#field_name, #elem_width, &mut #buf)?;
+                        });
+                        c_args.push(quote!(#arg));
+                    }
+                    _ => {
+                        return Err(error(format!(
+                            "unexpected counted input layout `{member}`"
+                        )));
+                    }
+                }
+            }
+            Slot::Fixed { field, width, .. } => {
+                let field_name = &field.name;
+                let byte_width = usize::from(*width);
+                match &member.ty {
+                    FieldType::Scalar(scalar) => {
+                        let scalar_ty = rust_scalar(*scalar);
+                        let arg = format_ident!("p{index}");
+                        if is_ident(&field.ty, scalar.name()) {
+                            setup.push(quote!(let #arg: #scalar_ty = p.#field_name;));
+                        } else {
+                            setup.push(quote! {
+                                let #arg = #scalar_ty::from_le_bytes(
+                                    d::to_fixed_bytes::<#byte_width, _>(&p.#field_name)?,
+                                );
+                            });
+                        }
+                        c_args.push(quote!(#arg));
+                        echo_bytes.insert(member.name.as_str(), quote!(&#arg.to_le_bytes()));
+                    }
+                    FieldType::Struct(_) => {
+                        let buf = format_ident!("f{index}");
+                        setup.push(quote! {
+                            let #buf = d::to_fixed_bytes::<#byte_width, _>(&p.#field_name)?;
+                        });
+                        c_args.push(quote!(#buf.as_ptr()));
+                        echo_bytes.insert(member.name.as_str(), quote!(&#buf[..]));
+                    }
+                    FieldType::Array {
+                        element: Element::Scalar(Scalar::U8),
+                        len,
+                    } => {
+                        let len = usize::from(*len);
+                        if is_primitive_array(&field.ty, "u8") {
+                            c_args.push(quote!(p.#field_name.as_ptr()));
+                            echo_bytes.insert(member.name.as_str(), quote!(&p.#field_name[..]));
+                        } else if array_element(&field.ty).is_some() {
+                            let buf = format_ident!("f{index}");
+                            let arg = format_ident!("p{index}");
+                            setup.push(quote! {
+                                let mut #buf = [const { ::core::mem::MaybeUninit::<u8>::uninit() }; #len];
+                                let #arg = d::encode_slice(&p.#field_name, 1, &mut #buf)?;
+                            });
+                            c_args.push(quote!(#arg));
+                            echo_bytes.insert(
+                                member.name.as_str(),
+                                quote!(unsafe { ::core::slice::from_raw_parts(#arg, #len) }),
+                            );
+                        } else {
+                            let buf = format_ident!("f{index}");
+                            setup.push(quote! {
+                                let #buf = d::to_fixed_bytes::<#len, _>(&p.#field_name)?;
+                            });
+                            c_args.push(quote!(#buf.as_ptr()));
+                            echo_bytes.insert(member.name.as_str(), quote!(&#buf[..]));
+                        }
+                    }
+                    FieldType::Array {
+                        element: Element::Scalar(scalar),
+                        len,
+                    } => {
+                        let len = usize::from(*len);
+                        let scalar_ty = rust_scalar(*scalar);
+                        let elem_width = usize::from(scalar.width());
+                        if is_primitive_array(&field.ty, scalar.name()) {
+                            c_args.push(quote!(p.#field_name.as_ptr()));
+                        } else if array_element(&field.ty).is_some() {
+                            let buf = format_ident!("f{index}");
+                            setup.push(quote! {
+                                let mut #buf = [const { ::core::mem::MaybeUninit::<#scalar_ty>::uninit() }; #len];
+                                for (dst, src) in #buf.iter_mut().zip(p.#field_name.iter()) {
+                                    dst.write(#scalar_ty::from_le_bytes(
+                                        d::to_fixed_bytes::<#elem_width, _>(src)?,
+                                    ));
+                                }
+                            });
+                            c_args.push(quote!(#buf.as_ptr().cast::<#scalar_ty>()));
+                        } else {
+                            let bytes = format_ident!("fb{index}");
+                            let buf = format_ident!("f{index}");
+                            setup.push(quote! {
+                                let #bytes = d::to_fixed_bytes::<#byte_width, _>(&p.#field_name)?;
+                                let mut #buf = [0 as #scalar_ty; #len];
+                                for (i, dst) in #buf.iter_mut().enumerate() {
+                                    *dst = #scalar_ty::from_le_bytes(d::element::<#elem_width>(&#bytes, i));
+                                }
+                            });
+                            c_args.push(quote!(#buf.as_ptr()));
+                        }
+                    }
+                    FieldType::Array {
+                        element: Element::Struct(_),
+                        len,
+                    } => {
+                        let len = usize::from(*len);
+                        let elem_width = byte_width / len;
+                        let buf = format_ident!("f{index}");
+                        let arg = format_ident!("p{index}");
+                        setup.push(quote! {
+                            let mut #buf = [const { ::core::mem::MaybeUninit::<u8>::uninit() }; #byte_width];
+                            let #arg = d::encode_slice(&p.#field_name, #elem_width, &mut #buf)?;
+                        });
+                        c_args.push(quote!(#arg));
+                    }
+                    _ => {
+                        return Err(error(format!(
+                            "unexpected fixed input layout `{member}`"
+                        )));
+                    }
+                }
+            }
+            Slot::Optional { field, .. } => {
+                return Err(error(format!(
+                    "optional parameter `{}` has no direct C ABI representation",
+                    field.name
+                )));
+            }
+        }
+    }
+
+    let mut outputs = Vec::new();
+    let mut decodes = Vec::new();
+    let (output_ty, finish) = match (completion, returns) {
+        (Completion::CommandStatus, _) | (Completion::CommandComplete, None) => {
+            (quote!(()), quote!(Ok(())))
+        }
+        (Completion::CommandComplete, Some((ret_fields, ret_slots))) => {
+            let ret_name = &ret_fields.name;
+            let after_status = returns_members.get(1..).ok_or_else(|| {
+                error("return parameters do not start with Status: u8".into())
+            })?;
+            let count_of = |counted: &InputField| format_ident!("__{}_count", counted.name);
+            let mut ret_field_inits = Vec::new();
+
+            for (index, (slot, member)) in ret_slots.iter().zip(after_status).enumerate() {
+                if let Some(echo_expr) = echo_bytes.get(member.name.as_str()) {
+                    let Slot::Fixed { field, .. } = slot else {
+                        return Err(error(format!(
+                            "echoed return parameter `{}` must be fixed-width",
+                            member.name
+                        )));
+                    };
+                    let field_name = &field.name;
+                    let field_ty = &field.ty;
+                    decodes.push(quote! {
+                        let #field_name = <#field_ty as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(
+                            #echo_expr,
+                        )
+                        .map_err(|_| d::Error::Invalid)?;
+                    });
+                    ret_field_inits.push(field_name);
+                    continue;
+                }
+
+                match slot {
+                    Slot::Count { counted, scalar } => {
+                        let count_var = count_of(counted);
+                        let scalar_ty = rust_scalar(*scalar);
+                        outputs.push(quote!(let mut #count_var: #scalar_ty = 0;));
+                        c_args.push(quote!(&mut #count_var));
+                    }
+                    Slot::Elements {
+                        field,
+                        capacity,
+                        element: ElementType::Byte,
+                    } => {
+                        let field_name = &field.name;
+                        let count_var = count_of(field);
+                        let cap = usize::from(*capacity);
+                        let len_var = format_ident!("__{}_len", field_name);
+                        outputs.push(quote! {
+                            let mut #field_name = ::stm32wb_hci::wire::BoundedArray::<u8, #cap>::default();
+                        });
+                        c_args.push(quote!(#field_name.as_mut_ptr()));
+                        decodes.push(quote! {
+                            let #len_var = d::count(#count_var, #cap)?;
+                            // SAFETY: The stack function returned success and wrote `#len_var <= #cap` bytes.
+                            unsafe { #field_name.set_len(#len_var) };
+                        });
+                        ret_field_inits.push(field_name);
+                    }
+                    Slot::Elements {
+                        field,
+                        capacity,
+                        element: ElementType::Typed { ty, width, .. },
+                    } => {
+                        let field_name = &field.name;
+                        let count_var = count_of(field);
+                        let cap = usize::from(*capacity);
+                        let elem_width = usize::from(*width);
+                        let len_var = format_ident!("__{}_len", field_name);
+                        match &member.ty {
+                            FieldType::Counted {
+                                element: Element::Scalar(scalar),
+                                ..
+                            } => {
+                                let scalar_ty = rust_scalar(*scalar);
+                                if is_ident(ty, scalar.name()) {
+                                    outputs.push(quote! {
+                                        let mut #field_name = ::stm32wb_hci::wire::BoundedArray::<#scalar_ty, #cap>::default();
+                                    });
+                                    c_args.push(quote!(#field_name.as_mut_ptr()));
+                                    decodes.push(quote! {
+                                        let #len_var = d::count(#count_var, #cap)?;
+                                        unsafe { #field_name.set_len(#len_var) };
+                                    });
+                                } else {
+                                    let out = format_ident!("o{index}");
+                                    outputs.push(quote! {
+                                        let mut #out = [const { ::core::mem::MaybeUninit::<#scalar_ty>::uninit() }; #cap];
+                                    });
+                                    c_args.push(quote!(#out.as_mut_ptr().cast::<#scalar_ty>()));
+                                    decodes.push(quote! {
+                                        let #len_var = d::count(#count_var, #cap)?;
+                                        let #field_name = unsafe {
+                                            d::decode_bounded_scalars::<#scalar_ty, #ty, #elem_width, #cap>(
+                                                &#out,
+                                                #len_var,
+                                                #scalar_ty::to_le_bytes,
+                                            )?
+                                        };
+                                    });
+                                }
+                            }
+                            FieldType::Counted {
+                                element: Element::Struct(_),
+                                ..
+                            } => {
+                                let total = cap * elem_width;
+                                let out = format_ident!("o{index}");
+                                outputs.push(quote! {
+                                    let mut #out = [const { ::core::mem::MaybeUninit::<u8>::uninit() }; #total];
+                                });
+                                c_args.push(quote!(#out.as_mut_ptr().cast::<u8>()));
+                                decodes.push(quote! {
+                                    let #len_var = d::count(#count_var, #cap)?;
+                                    let #field_name = unsafe {
+                                        d::decode_bounded::<#ty, #cap>(&#out, #len_var, #elem_width)?
+                                    };
+                                });
+                            }
+                            _ => {
+                                return Err(error(format!(
+                                    "unexpected counted return layout `{member}`"
+                                )));
+                            }
+                        }
+                        ret_field_inits.push(field_name);
+                    }
+                    Slot::Fixed { field, width, .. } => {
+                        let field_name = &field.name;
+                        let field_ty = &field.ty;
+                        let byte_width = usize::from(*width);
+                        let out = format_ident!("o{index}");
+                        match &member.ty {
+                            FieldType::Scalar(scalar) => {
+                                let scalar_ty = rust_scalar(*scalar);
+                                outputs.push(quote!(let mut #out: #scalar_ty = 0;));
+                                c_args.push(quote!(&mut #out));
+                                if is_ident(field_ty, scalar.name()) {
+                                    decodes.push(quote!(let #field_name = #out;));
+                                } else {
+                                    decodes.push(quote! {
+                                        let #field_name = <#field_ty as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(
+                                            &#out.to_le_bytes(),
+                                        )
+                                        .map_err(|_| d::Error::Invalid)?;
+                                    });
+                                }
+                            }
+                            FieldType::Struct(_) => {
+                                outputs.push(quote!(let mut #out = [0u8; #byte_width];));
+                                c_args.push(quote!(#out.as_mut_ptr()));
+                                decodes.push(quote! {
+                                    let #field_name = <#field_ty as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(
+                                        &#out,
+                                    )
+                                    .map_err(|_| d::Error::Invalid)?;
+                                });
+                            }
+                            FieldType::Array {
+                                element: Element::Scalar(Scalar::U8),
+                                len,
+                            } => {
+                                let len = usize::from(*len);
+                                outputs.push(quote!(let mut #out = [0u8; #len];));
+                                c_args.push(quote!(#out.as_mut_ptr()));
+                                if is_primitive_array(field_ty, "u8") {
+                                    decodes.push(quote!(let #field_name = #out;));
+                                } else if array_element(field_ty).is_some() {
+                                    decodes.push(quote! {
+                                        let (#field_name, __rest): (#field_ty, _) =
+                                            ::stm32wb_hci::wire::decode_array(&#out)
+                                                .map_err(|_| d::Error::Invalid)?;
+                                        if !__rest.is_empty() {
+                                            return Err(d::Error::Invalid);
+                                        }
+                                    });
+                                } else {
+                                    decodes.push(quote! {
+                                        let #field_name = <#field_ty as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(
+                                            &#out,
+                                        )
+                                        .map_err(|_| d::Error::Invalid)?;
+                                    });
+                                }
+                            }
+                            FieldType::Array {
+                                element: Element::Scalar(scalar),
+                                len,
+                            } => {
+                                let len = usize::from(*len);
+                                let scalar_ty = rust_scalar(*scalar);
+                                let elem_width = usize::from(scalar.width());
+                                outputs.push(quote!(let mut #out = [0 as #scalar_ty; #len];));
+                                c_args.push(quote!(#out.as_mut_ptr()));
+                                if is_primitive_array(field_ty, scalar.name()) {
+                                    decodes.push(quote!(let #field_name = #out;));
+                                } else if let Some(elem_ty) = array_element(field_ty) {
+                                    decodes.push(quote! {
+                                        let #field_name = d::decode_scalar_array::<#scalar_ty, #elem_ty, #elem_width, #len>(
+                                            &#out,
+                                            #scalar_ty::to_le_bytes,
+                                        )?;
+                                    });
+                                } else {
+                                    return Err(error(format!(
+                                        "unsupported scalar array return field `{field_name}`"
+                                    )));
+                                }
+                            }
+                            FieldType::Array {
+                                element: Element::Struct(_),
+                                ..
+                            } => {
+                                outputs.push(quote!(let mut #out = [0u8; #byte_width];));
+                                c_args.push(quote!(#out.as_mut_ptr()));
+                                decodes.push(quote! {
+                                    let (#field_name, __rest): (#field_ty, _) =
+                                        ::stm32wb_hci::wire::decode_array(&#out)
+                                            .map_err(|_| d::Error::Invalid)?;
+                                    if !__rest.is_empty() {
+                                        return Err(d::Error::Invalid);
+                                    }
+                                });
+                            }
+                            _ => {
+                                return Err(error(format!(
+                                    "unexpected fixed return layout `{member}`"
+                                )));
+                            }
+                        }
+                        ret_field_inits.push(field_name);
+                    }
+                    Slot::Selector { .. } | Slot::Union { .. } | Slot::Optional { .. } => {
+                        return Err(error(format!(
+                            "unsupported return slot for `{}` in direct call",
+                            member.name
+                        )));
+                    }
+                }
+            }
+
+            (
+                quote!(#ret_name),
+                quote! {
+                    #(#decodes)*
+                    Ok(#ret_name { #(#ret_field_inits),* })
+                },
+            )
+        }
+    };
+
+    if c_args.len() != expected_arity {
+        return Err(error(format!(
+            "direct call produced {} arguments, but {} expects {expected_arity}",
+            c_args.len(),
+            signatures[0].0.symbol
+        )));
+    }
+
+    let generics = lifetime_generics(params_fields.fields.iter().map(|field| &field.ty));
+    let impl_cfg = match variant_cfg {
+        Some(predicate) => quote!(#[cfg(all(feature = "direct", #predicate))]),
+        None => quote!(#[cfg(feature = "direct")]),
+    };
+
+    Ok(quote! {
+        #impl_cfg
+        impl #generics ::stm32wb_hci::direct::Direct for #name #generics {
+            type Output = #output_ty;
+
+            #[inline]
+            #[allow(unused_variables, unused_mut, clippy::all)]
+            unsafe fn call(
+                &self,
+            ) -> ::core::result::Result<Self::Output, ::stm32wb_hci::direct::Error> {
+                use ::stm32wb_hci::direct::__private as d;
+                #extern_decls
+                #(#setup)*
+                #(#outputs)*
+                d::status(unsafe { #function(#(#c_args),*) })?;
+                #finish
+            }
+        }
+    })
+}
+
+fn is_ident(ty: &syn::Type, name: &str) -> bool {
+    matches!(ty, syn::Type::Path(path) if path.qself.is_none() && path.path.is_ident(name))
+}
+
+fn is_primitive_array(ty: &syn::Type, name: &str) -> bool {
+    matches!(ty, syn::Type::Array(array) if is_ident(&array.elem, name))
 }
 
 fn rust_scalar(scalar: Scalar) -> TokenStream {
@@ -600,5 +1185,32 @@ mod tests {
             "{tokens}"
         );
         assert!(!tokens.contains("# [cfg"), "{tokens}");
+    }
+
+    #[test]
+    fn vendor_commands_generate_zero_copy_direct_calls() {
+        let wba = bundled(Platform::Stm32wba).unwrap();
+        let input: crate::parse::Input = syn::parse_str(
+            "aci_hal_ead_encrypt_decrypt => HalEadEncryptDecrypt {
+                mode: EadMode,
+                key: [u8; 16],
+                iv: [u8; 8],
+                in_data: &'a [u8],
+            } -> HalEadData {
+                out_data: BoundedBytes<249>,
+            }",
+        )
+        .unwrap();
+        let tokens = crate::command::expand_in(&[wba], input, crate::parse::Channel::Vendor)
+            .unwrap()
+            .to_string();
+        assert!(tokens.contains("Direct for HalEadEncryptDecrypt"), "{tokens}");
+        assert!(tokens.contains("p . key . as_ptr ()"), "{tokens}");
+        assert!(tokens.contains("p . in_data . as_ptr ()"), "{tokens}");
+        assert!(tokens.contains("out_data . as_mut_ptr ()"), "{tokens}");
+        assert!(tokens.contains("out_data . set_len"), "{tokens}");
+        assert!(tokens.contains("Ok (HalEadData { out_data })"), "{tokens}");
+        assert!(!tokens.contains("d :: Reader"), "{tokens}");
+        assert!(!tokens.contains("d :: Writer"), "{tokens}");
     }
 }

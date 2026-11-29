@@ -13,16 +13,18 @@ mod wba_1_10_0 {
         LeSetPeriodicAdvSubeventData,
     };
     use bt_hci::param::{
-        AddrKind, AdvHandle, LePeriodicAdvSubeventData, PhyParams, ScanningFilterPolicy,
-        ScanningPhy,
+        AddrKind, AdvHandle, BdAddr, ConnHandle, LePeriodicAdvSubeventData, PhyParams,
+        ScanningFilterPolicy, ScanningPhy,
     };
-    use stm32wb_hci::aci::gap::GapGetOobData;
-    use stm32wb_hci::aci::gatt::GattAddService;
-    use stm32wb_hci::aci::general::AciReadConfigData;
-    use stm32wb_hci::aci::hal::HalReadConfigData;
-    use stm32wb_hci::aci::values::{OobDataType, ReadableConfigDataOffset, ServiceType};
+    use stm32wb_hci::aci::gap::{GapGetBondedDevices, GapGetOobData};
+    use stm32wb_hci::aci::gatt::{GattAddService, GattReadMultipleCharValue, HandleEntry};
+    use stm32wb_hci::aci::general::{AciGetInformation, AciReadConfigData};
+    use stm32wb_hci::aci::hal::{HalEadEncryptDecrypt, HalReadConfigData};
+    use stm32wb_hci::aci::values::{
+        AddressType, EadMode, OobDataType, ReadableConfigDataOffset, ServiceType,
+    };
     use stm32wb_hci::direct::{Direct, Error};
-    use stm32wb_hci::wire::Uuid;
+    use stm32wb_hci::wire::{AttBearer, OrUnknown, Uuid};
 
 /// The arguments the last stand-in received.
 static ARGS: Mutex<Vec<u8>> = Mutex::new(Vec::new());
@@ -265,6 +267,141 @@ fn periodic_advertising_subevent_data_passes_variable_entries() {
         take_args(),
         [0x02, 2, 1, 2, 3, 2, 0xAA, 0xBB, 4, 0, 1, 0]
     );
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn ACI_HAL_EAD_ENCRYPT_DECRYPT(
+    mode: u8,
+    key: *const u8,
+    iv: *const u8,
+    in_len: u16,
+    in_data: *const u8,
+    out_len: *mut u16,
+    out_data: *mut u8,
+) -> u8 {
+    record(&[mode]);
+    record(unsafe { core::slice::from_raw_parts(key, 16) });
+    record(unsafe { core::slice::from_raw_parts(iv, 8) });
+    record(&in_len.to_le_bytes());
+    let input = unsafe { core::slice::from_raw_parts(in_data, usize::from(in_len)) };
+    record(input);
+    unsafe {
+        *out_len = in_len;
+        for (index, &byte) in input.iter().enumerate() {
+            *out_data.add(index) = byte ^ 0xFF;
+        }
+    }
+    0
+}
+
+#[test]
+fn byte_slices_and_arrays_pass_without_command_buffers() {
+    let _test = TEST.lock().unwrap();
+    let key = [0x11; 16];
+    let iv = [0x22; 8];
+    let payload = [0x01, 0x02, 0x03, 0x04];
+    let command = HalEadEncryptDecrypt::try_new(EadMode::Encrypt, key, iv, &payload).unwrap();
+    let returned = unsafe { command.call() }.unwrap();
+    assert_eq!(returned.out_data.as_slice(), [0xFE, 0xFD, 0xFC, 0xFB]);
+    let mut expected = vec![0];
+    expected.extend_from_slice(&key);
+    expected.extend_from_slice(&iv);
+    expected.extend_from_slice(&(payload.len() as u16).to_le_bytes());
+    expected.extend_from_slice(&payload);
+    assert_eq!(take_args(), expected);
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn ACI_GAP_GET_BONDED_DEVICES(
+    num_addresses: *mut u8,
+    entries: *mut u8,
+) -> u8 {
+    let raw: [u8; 14] = [
+        0, 1, 2, 3, 4, 5, 6, // public address
+        1, 9, 8, 7, 6, 5, 4, // random address
+    ];
+    unsafe {
+        *num_addresses = 2;
+        core::ptr::copy_nonoverlapping(raw.as_ptr(), entries, raw.len());
+    }
+    0
+}
+
+#[test]
+fn counted_struct_returns_decode_directly_into_bounded_array() {
+    let _test = TEST.lock().unwrap();
+    let returned = unsafe { GapGetBondedDevices::new().call() }.unwrap();
+    assert_eq!(returned.bonded_device_entry.len(), 2);
+    assert_eq!(
+        returned.bonded_device_entry[0].address_type,
+        OrUnknown::Known(AddressType::Public)
+    );
+    assert_eq!(
+        returned.bonded_device_entry[0].address,
+        BdAddr::new([1, 2, 3, 4, 5, 6])
+    );
+    assert_eq!(
+        returned.bonded_device_entry[1].address_type,
+        OrUnknown::Known(AddressType::Random)
+    );
+    assert_eq!(
+        returned.bonded_device_entry[1].address,
+        BdAddr::new([9, 8, 7, 6, 5, 4])
+    );
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn ACI_GET_INFORMATION(
+    version: *mut u32,
+    options: *mut u8,
+    debug_info: *mut u32,
+) -> u8 {
+    unsafe {
+        *version.add(0) = 0x0102_0304;
+        *version.add(1) = 0x0506_0708;
+        *options = 0x01;
+        *debug_info.add(0) = 10;
+        *debug_info.add(1) = 20;
+        *debug_info.add(2) = 30;
+    }
+    0
+}
+
+#[test]
+fn fixed_wide_scalar_array_returns_write_directly() {
+    let _test = TEST.lock().unwrap();
+    let returned = unsafe { AciGetInformation::new().call() }.unwrap();
+    assert_eq!(returned.version, [0x0102_0304, 0x0506_0708]);
+    assert_eq!(returned.options.to_raw(), 0x01);
+    assert_eq!(returned.debug_info, [10, 20, 30]);
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn ACI_GATT_READ_MULTIPLE_CHAR_VALUE(
+    conn_handle: u16,
+    num_handles: u8,
+    entries: *const u8,
+) -> u8 {
+    record(&conn_handle.to_le_bytes());
+    record(&[num_handles]);
+    record(unsafe { core::slice::from_raw_parts(entries, usize::from(num_handles) * 2) });
+    0
+}
+
+#[test]
+fn counted_struct_slices_encode_into_packed_bytes() {
+    let _test = TEST.lock().unwrap();
+    let handles = [
+        HandleEntry { handle: 0x0010 },
+        HandleEntry { handle: 0x0025 },
+    ];
+    let command = GattReadMultipleCharValue::try_new(
+        AttBearer::unenhanced(ConnHandle::new(0x0001)),
+        &handles,
+    )
+    .unwrap();
+    unsafe { command.call() }.unwrap();
+    assert_eq!(take_args(), [0x01, 0x00, 2, 0x10, 0x00, 0x25, 0x00]);
 }
 }
 

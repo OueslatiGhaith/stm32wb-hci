@@ -1660,6 +1660,26 @@ impl<T, const MAX_LEN: usize> BoundedArray<T, MAX_LEN> {
         // has the same layout as `T`, and `self.len <= MAX_LEN`.
         unsafe { core::slice::from_raw_parts(self.elements.as_ptr().cast::<T>(), self.len) }
     }
+
+    /// Mutable pointer to the backing storage for direct FFI writes.
+    #[doc(hidden)]
+    #[inline]
+    pub fn as_mut_ptr(&mut self) -> *mut T {
+        self.elements.as_mut_ptr().cast::<T>()
+    }
+
+    /// Record that the first `len` slots of the backing storage were
+    /// initialized directly.
+    ///
+    /// # Safety
+    ///
+    /// `len <= MAX_LEN`, and the first `len` elements must be initialized.
+    #[doc(hidden)]
+    #[inline]
+    pub unsafe fn set_len(&mut self, len: usize) {
+        debug_assert!(len <= MAX_LEN);
+        self.len = len;
+    }
 }
 
 impl<T: Copy, const MAX_LEN: usize> Clone for BoundedArray<T, MAX_LEN> {
