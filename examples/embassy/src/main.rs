@@ -19,7 +19,7 @@ use stm32wb_hci::{
     aci::{
         durations::{AdvInterval, PreferredConnInterval},
         flags::Role,
-        gap::{GapInit, GapSetDiscoverable},
+        gap::{GapInit, GapSetDiscoverable, GapSetDiscoverableParams},
         gatt::GattInit,
         hal::HalWriteConfigData,
         status::StatusError,
@@ -81,8 +81,8 @@ async fn main(spawner: Spawner) {
         }
     }
 
-    if sys.command(&ble_init()).await.is_err() {
-        error!("BLE stack init failed");
+    if let Err(err) = sys.command(&ble_init()).await {
+        error!("BLE stack init failed: {}", err);
         return;
     }
 
@@ -137,17 +137,17 @@ async fn main(spawner: Spawner) {
             defmt::info!("hci: advertise");
             let name = local_name_structure::<32>(b"STM32WB", true).unwrap();
             let interval = AdvInterval::from_millis(100).unwrap();
-            let command = GapSetDiscoverable::try_new(
-                AdvertisingType::ConnectableUndirected,
-                interval,
-                interval,
-                OwnAddressType::Public,
-                0,
-                &name,
-                &[],
-                PreferredConnInterval::OMITTED,
-                PreferredConnInterval::OMITTED,
-            )
+            let command = GapSetDiscoverable::try_from(GapSetDiscoverableParams {
+                advertising_type: AdvertisingType::ConnectableUndirected,
+                advertising_interval_min: interval,
+                advertising_interval_max: interval,
+                own_address_type: OwnAddressType::Public,
+                advertising_filter_policy: 0,
+                local_name: &name,
+                service_uuid_list: &[],
+                conn_interval_min: PreferredConnInterval::OMITTED,
+                conn_interval_max: PreferredConnInterval::OMITTED,
+            })
             .unwrap();
             // A failure names the BLE stack's status codes, which bt-hci
             // shows as unknown.

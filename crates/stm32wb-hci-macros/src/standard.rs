@@ -12,7 +12,7 @@ use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{Ident, Lifetime, Token, Type};
 
-use crate::command::Targets;
+use crate::parse::Targets;
 use crate::dispatch::with_static_lifetimes;
 use crate::{cfg, complete};
 

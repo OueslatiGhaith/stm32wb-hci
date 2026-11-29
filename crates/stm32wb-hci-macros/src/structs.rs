@@ -9,9 +9,12 @@ use syn::parse::{Parse, ParseStream};
 use syn::{Attribute, Ident, Token};
 
 use crate::cfg;
-use crate::command::{
-    Fields, Side, Targets, add_documents, documented_groups, documents, field_size, field_write,
-    plan, profile_documents, value_assertions, width_assertions,
+use crate::emit::{field_size, field_write};
+use crate::parse::{Fields, Targets};
+use crate::plan::{Side, plan};
+use crate::validate::{
+    add_documents, documented_groups, documents, profile_documents, value_assertions,
+    width_assertions,
 };
 
 /// ```text

@@ -14,7 +14,7 @@ use syn::spanned::Spanned;
 use syn::{Attribute, Ident, Lifetime, Token, Type, Visibility, braced, parenthesized};
 
 use crate::cfg;
-use crate::command::Channel;
+use crate::parse::Channel;
 use crate::complete::{Kind, entries};
 
 /// ```text

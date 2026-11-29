@@ -528,7 +528,17 @@ mod tests {
         assert_eq!(bytes[..len], [0x0C, 0xFC, 5, 0x2E, 3, 1, 2, 3]);
 
         assert_eq!(
-            HalWriteConfigData::try_new(ConfigDataOffset::PublicAddress, &[0; 254]),
+            HalWriteConfigData::try_from(HalWriteConfigDataParams {
+                offset: ConfigDataOffset::StaticRandomAddress,
+                value: &[1, 2, 3],
+            }),
+            Ok(command)
+        );
+        assert_eq!(
+            HalWriteConfigData::try_from(HalWriteConfigDataParams {
+                offset: ConfigDataOffset::PublicAddress,
+                value: &[0; 254],
+            }),
             Err(crate::wire::TooLong {
                 field: "value",
                 len: 254,

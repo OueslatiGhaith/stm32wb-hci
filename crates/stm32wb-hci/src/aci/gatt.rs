@@ -697,7 +697,7 @@ vendor_event! {
 ))]
 mod tests {
     use bt_hci::cmd::{Cmd, CmdReturnBuf, SyncCmd};
-    use bt_hci::{FromHciBytes, WriteHci};
+    use bt_hci::{FromHciBytes, ReadHci, WriteHci};
 
     use super::*;
     use crate::wire::VendorEvent;
@@ -790,10 +790,9 @@ mod tests {
 
     #[test]
     fn handle_values_decode_a_16_bit_count() {
-        let value = <GattReadHandleValue as SyncCmd>::Return::from_hci_bytes_complete(&[
-            5, 0, 3, 0, 1, 2, 3,
-        ])
-        .unwrap();
+        let raw = [5, 0, 3, 0, 1, 2, 3];
+        let value = <GattReadHandleValue as SyncCmd>::Return::from_hci_bytes_complete(&raw)
+            .unwrap();
         assert_eq!(value.length, 5);
         assert_eq!(value.value.as_slice(), [1, 2, 3]);
         assert!(
@@ -804,6 +803,19 @@ mod tests {
             <GattReadHandleValue as SyncCmd>::ReturnBuf::LEN,
             2 + 2 + 247
         );
+
+        let mut buf = [0; 251];
+        let sync = <GattReadHandleValue as SyncCmd>::Return::read_hci(&raw[..], &mut buf).unwrap();
+        assert_eq!(sync, value);
+
+        crate::block_on(async {
+            let mut buf = [0; 251];
+            let async_val =
+                <GattReadHandleValue as SyncCmd>::Return::read_hci_async(&raw[..], &mut buf)
+                    .await
+                    .unwrap();
+            assert_eq!(async_val, value);
+        });
     }
 
     #[cfg(wb_since_1_24_0)]

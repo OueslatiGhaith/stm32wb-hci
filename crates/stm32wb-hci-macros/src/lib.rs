@@ -8,10 +8,14 @@ mod command;
 mod complete;
 mod direct;
 mod dispatch;
+mod emit;
 mod event;
+mod parse;
+mod plan;
 mod standard;
 mod status;
 mod structs;
+mod validate;
 
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as TokenStream2};
