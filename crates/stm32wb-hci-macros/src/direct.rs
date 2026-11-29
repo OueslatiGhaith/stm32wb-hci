@@ -18,25 +18,6 @@ use stm32wb_catalog::{
 
 use crate::cfg;
 
-/// The `#[cfg]` predicate of the STM32WBA targets implementing `c_name`.
-pub(crate) fn available(c_name: &syn::Ident) -> syn::Result<TokenStream> {
-    let error = |message: String| syn::Error::new(c_name.span(), message);
-    let bundled = stm32wb_catalog::bundled(Platform::Stm32wba)
-        .map_err(|failure| error(format!("the bundled catalog is invalid: {failure}")))?;
-    let segments = bundled
-        .command_segments(&c_name.to_string())
-        .map_err(|failure| error(failure.to_string()))?;
-    if segments.is_empty() {
-        return Err(error(format!("{c_name} exists in no STM32WBA release")));
-    }
-    Ok(cfg::targets(
-        &bundled.catalog,
-        segments
-            .iter()
-            .map(|segment| (segment.releases, segment.profiles)),
-    ))
-}
-
 /// The lifetimes `types` mention, as generics.
 pub(crate) fn lifetime_generics<'a>(
     types: impl Iterator<Item = &'a syn::Type>,

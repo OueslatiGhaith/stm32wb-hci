@@ -477,6 +477,23 @@ pub fn standard_command(input: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Compile the item only on the targets whose stack implements the command
+/// it names.
+///
+/// ```ignore
+/// #[when_available(aci_write_config_data)]
+/// impl<'a> AciWriteConfigData<'a> { ... }
+/// ```
+#[proc_macro_attribute]
+pub fn when_available(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let c_name = syn::parse_macro_input!(attr as syn::Ident);
+    let item = TokenStream2::from(item);
+    cfg::command_available(&c_name, &Platform::ALL)
+        .map(|predicate| quote!(#[cfg(#predicate)] #item))
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 /// Compile the item, a hand-written `Direct` implementation, only with the
 /// `direct` feature on the STM32WBA targets whose stack implements the
 /// command it names.
@@ -489,7 +506,7 @@ pub fn standard_command(input: TokenStream) -> TokenStream {
 pub fn direct_available(attr: TokenStream, item: TokenStream) -> TokenStream {
     let c_name = syn::parse_macro_input!(attr as syn::Ident);
     let item = TokenStream2::from(item);
-    direct::available(&c_name)
+    cfg::command_available(&c_name, &[Platform::Stm32wba])
         .map(|predicate| quote!(#[cfg(all(feature = "direct", #predicate))] #item))
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
