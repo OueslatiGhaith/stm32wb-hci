@@ -806,7 +806,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "fw_1_24_0")]
+    #[cfg(wb_since_1_24_0)]
     #[test]
     fn read_permissions_answer_for_an_attribute_from_1_24_0() {
         let (bytes, len) = encode(&GattPermitRead::new(
@@ -818,22 +818,24 @@ mod tests {
         assert_eq!(bytes[..len], [0x27, 0xFD, 6, 1, 0, 1, 0x08, 0x20, 0]);
     }
 
-    #[cfg(not(feature = "fw_1_24_0"))]
+    #[cfg(wb_before_1_24_0)]
     #[test]
     fn read_permissions_name_only_the_connection_before_1_24_0() {
         let (bytes, len) = encode(&GattPermitRead::new(ConnHandle::new(1).into()));
         assert_eq!(bytes[..len], [0x27, 0xFD, 2, 1, 0]);
     }
 
-    #[tokio::test]
-    async fn asynchronous_encoding_matches_synchronous() {
-        let command = GattAddService::new(Uuid::Uuid128([7; 16]), ServiceType::Primary, 3);
-        let mut buffer = [0; 32];
-        let mut writer = &mut buffer[..];
-        command.write_hci_async(&mut writer).await.unwrap();
-        let len = 32 - writer.len();
-        let (expected, expected_len) = encode(&command);
-        assert_eq!(buffer[..len], expected[..expected_len]);
+    #[test]
+    fn asynchronous_encoding_matches_synchronous() {
+        crate::block_on(async {
+            let command = GattAddService::new(Uuid::Uuid128([7; 16]), ServiceType::Primary, 3);
+            let mut buffer = [0; 32];
+            let mut writer = &mut buffer[..];
+            command.write_hci_async(&mut writer).await.unwrap();
+            let len = 32 - writer.len();
+            let (expected, expected_len) = encode(&command);
+            assert_eq!(buffer[..len], expected[..expected_len]);
+        });
     }
 
     #[test]

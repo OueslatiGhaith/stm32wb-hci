@@ -24,15 +24,8 @@ embedded-io = "0.7.1"
 embedded-io-async = "0.7.0"
 stm32wb-hci-macros = { path = "../stm32wb-hci-macros", version = "0.1.2" }
 
-[target.'cfg(windows)'.dependencies]
-critical-section = { version = "1.2", features = ["std"] }
-
-[target.'cfg(unix)'.dependencies]
-critical-section = { version = "1.2", features = ["std"] }
-
 [dev-dependencies]
 stm32wb-catalog = { path = "../stm32wb-catalog" }
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
 toml = "1"
 
 [features]

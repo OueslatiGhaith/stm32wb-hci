@@ -403,24 +403,7 @@ mod tests {
         assert_eq!(<HalEadEncryptDecrypt as SyncCmd>::ReturnBuf::LEN, 2 + 249);
     }
 
-    #[cfg(all(
-        feature = "stack-full-extended",
-        any(
-            feature = "fw_1_15_0",
-            feature = "fw_1_16_0",
-            feature = "fw_1_17_0",
-            feature = "fw_1_17_1",
-            feature = "fw_1_17_2",
-            feature = "fw_1_17_3",
-            feature = "fw_1_18_0",
-            feature = "fw_1_19_0",
-            feature = "fw_1_19_1",
-            feature = "fw_1_20_0",
-            feature = "fw_1_21_0",
-            feature = "fw_1_22_0",
-            feature = "fw_1_22_1"
-        )
-    ))]
+    #[cfg(all(feature = "stack-full-extended", wb_before_1_23_0))]
     #[test]
     fn retired_commands_exist_in_their_releases() {
         assert_eq!(
@@ -522,16 +505,18 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn asynchronous_reads_match_synchronous() {
-        let mut buffer = [0; 251];
-        let config = <HalReadConfigData as SyncCmd>::Return::read_hci_async(
-            &[2, 0xAA, 0xBB, 0xFF][..],
-            &mut buffer,
-        )
-        .await
-        .unwrap();
-        assert_eq!(config.data.as_slice(), [0xAA, 0xBB]);
+    #[test]
+    fn asynchronous_reads_match_synchronous() {
+        crate::block_on(async {
+            let mut buffer = [0; 251];
+            let config = <HalReadConfigData as SyncCmd>::Return::read_hci_async(
+                &[2, 0xAA, 0xBB, 0xFF][..],
+                &mut buffer,
+            )
+            .await
+            .unwrap();
+            assert_eq!(config.data.as_slice(), [0xAA, 0xBB]);
+        });
     }
 
     #[test]
@@ -564,26 +549,24 @@ mod tests {
         assert!(HalWriteConfigData::entry(ConfigDataOffset::SmpMode, &[0x01]).is_some());
     }
 
-    #[tokio::test]
-    async fn asynchronous_encoding_matches_synchronous() {
-        let command =
-            HalWriteConfigData::try_new(ConfigDataOffset::StaticRandomAddress, &[1, 2, 3]).unwrap();
-        let mut buffer = [0; 16];
-        let mut writer = &mut buffer[..];
-        command.write_hci_async(&mut writer).await.unwrap();
-        let len = 16 - writer.len();
-        let (expected, expected_len) = encode(&command);
-        assert_eq!(buffer[..len], expected[..expected_len]);
+    #[test]
+    fn asynchronous_encoding_matches_synchronous() {
+        crate::block_on(async {
+            let command =
+                HalWriteConfigData::try_new(ConfigDataOffset::StaticRandomAddress, &[1, 2, 3])
+                    .unwrap();
+            let mut buffer = [0; 16];
+            let mut writer = &mut buffer[..];
+            command.write_hci_async(&mut writer).await.unwrap();
+            let len = 16 - writer.len();
+            let (expected, expected_len) = encode(&command);
+            assert_eq!(buffer[..len], expected[..expected_len]);
+        });
     }
 
     #[test]
     fn events_decode_after_their_code() {
-        let code = if cfg!(any(
-            feature = "fw_1_24_0",
-            feature = "wba_1_8_0",
-            feature = "wba_1_9_0",
-            feature = "wba_1_10_0"
-        )) {
+        let code = if cfg!(any(wb_since_1_24_0, wba_since_1_8_0)) {
             0x1804
         } else {
             0x0004

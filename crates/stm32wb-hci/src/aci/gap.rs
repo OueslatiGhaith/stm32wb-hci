@@ -850,14 +850,7 @@ mod tests {
         );
     }
 
-    #[cfg(not(any(
-        feature = "fw_1_15_0",
-        feature = "fw_1_16_0",
-        feature = "fw_1_17_0",
-        feature = "fw_1_17_1",
-        feature = "fw_1_17_2",
-        feature = "fw_1_17_3"
-    )))]
+    #[cfg(not(wb_before_1_18_0))]
     #[test]
     fn fixed_structure_arrays_encode_element_by_element() {
         let phy = |scan_type, interval, window| ScanParamPhy {
@@ -925,7 +918,7 @@ mod tests {
         assert_eq!(level.security_level.known(), Some(SecurityLevel::Level4));
     }
 
-    #[cfg(not(any(feature = "fw_1_15_0", feature = "fw_1_16_0")))]
+    #[cfg(not(wb_before_1_17_0))]
     #[test]
     fn device_lists_hold_addresses() {
         let entry = ListEntry {
@@ -943,7 +936,7 @@ mod tests {
         );
     }
 
-    #[cfg(any(feature = "fw_1_15_0", feature = "fw_1_16_0"))]
+    #[cfg(wb_before_1_17_0)]
     #[test]
     fn device_lists_hold_bytes() {
         let (bytes, len) = encode(
@@ -957,19 +950,7 @@ mod tests {
         );
     }
 
-    #[cfg(not(any(
-        feature = "fw_1_15_0",
-        feature = "fw_1_16_0",
-        feature = "fw_1_17_0",
-        feature = "fw_1_17_1",
-        feature = "fw_1_17_2",
-        feature = "fw_1_17_3",
-        feature = "fw_1_18_0",
-        feature = "fw_1_19_0",
-        feature = "fw_1_19_1",
-        feature = "fw_1_20_0",
-        feature = "fw_1_21_0"
-    )))]
+    #[cfg(not(wb_before_1_22_0))]
     #[test]
     fn bonded_device_checks_return_the_identity_address() {
         let identity = <GapCheckBondedDevice as SyncCmd>::Return::from_hci_bytes_complete(&[
@@ -980,32 +961,13 @@ mod tests {
         assert_eq!(identity.id_address, BdAddr::new([6, 5, 4, 3, 2, 1]));
     }
 
-    #[cfg(any(
-        feature = "fw_1_15_0",
-        feature = "fw_1_16_0",
-        feature = "fw_1_17_0",
-        feature = "fw_1_17_1",
-        feature = "fw_1_17_2",
-        feature = "fw_1_17_3",
-        feature = "fw_1_18_0",
-        feature = "fw_1_19_0",
-        feature = "fw_1_19_1",
-        feature = "fw_1_20_0",
-        feature = "fw_1_21_0"
-    ))]
+    #[cfg(wb_before_1_22_0)]
     #[test]
     fn bonded_device_checks_return_nothing_before_1_22_0() {
         let () = <GapCheckBondedDevice as SyncCmd>::Return::from_hci_bytes_complete(&[]).unwrap();
     }
 
-    #[cfg(not(any(
-        feature = "fw_1_15_0",
-        feature = "fw_1_16_0",
-        feature = "fw_1_17_0",
-        feature = "fw_1_17_1",
-        feature = "fw_1_17_2",
-        feature = "fw_1_17_3"
-    )))]
+    #[cfg(not(wb_before_1_18_0))]
     #[test]
     fn extended_connections_encode_three_phys() {
         let phy = |n: u16| InitParamPhy {
@@ -1038,7 +1000,7 @@ mod tests {
         assert_eq!(bytes[len - 2..len], [0x30, 0]);
     }
 
-    #[cfg(not(any(feature = "fw_1_15_0", feature = "fw_1_16_0")))]
+    #[cfg(not(wb_before_1_17_0))]
     fn peers() -> [PeerEntry; 2] {
         [
             PeerEntry {
@@ -1052,7 +1014,7 @@ mod tests {
         ]
     }
 
-    #[cfg(any(feature = "fw_1_15_0", feature = "fw_1_16_0"))]
+    #[cfg(wb_before_1_17_0)]
     fn peers() -> [WhitelistEntry; 2] {
         [
             WhitelistEntry {
@@ -1177,19 +1139,7 @@ mod tests {
         assert_eq!(pairing.status, OrUnknown::Unknown(0x04));
     }
 
-    #[cfg(not(any(
-        feature = "fw_1_15_0",
-        feature = "fw_1_16_0",
-        feature = "fw_1_17_0",
-        feature = "fw_1_17_1",
-        feature = "fw_1_17_2",
-        feature = "fw_1_17_3",
-        feature = "fw_1_18_0",
-        feature = "fw_1_19_0",
-        feature = "fw_1_19_1",
-        feature = "fw_1_20_0",
-        feature = "fw_1_21_0"
-    )))]
+    #[cfg(not(wb_before_1_22_0))]
     #[test]
     fn lost_bonds_name_the_connection_from_1_22_0() {
         let lost = GapBondLostEvent::from_hci_bytes_complete(&[0x01, 0x08]).unwrap();
@@ -1200,19 +1150,7 @@ mod tests {
         assert_eq!(pairing.auth_req, 0x2D);
     }
 
-    #[cfg(any(
-        feature = "fw_1_15_0",
-        feature = "fw_1_16_0",
-        feature = "fw_1_17_0",
-        feature = "fw_1_17_1",
-        feature = "fw_1_17_2",
-        feature = "fw_1_17_3",
-        feature = "fw_1_18_0",
-        feature = "fw_1_19_0",
-        feature = "fw_1_19_1",
-        feature = "fw_1_20_0",
-        feature = "fw_1_21_0"
-    ))]
+    #[cfg(wb_before_1_22_0)]
     #[test]
     fn lost_bonds_carry_nothing_before_1_22_0() {
         assert_eq!(
