@@ -7,12 +7,16 @@ use stm32wb_catalog::{Bundled, EventScope, Field, ReleaseRange, Structs};
 use syn::parse::{Parse, ParseStream};
 use syn::{Attribute, Ident, Lifetime, Token};
 
-use crate::command::{
-    BearerGroup, Channel, DocumentedGroup, Documents, ElementType, Fields, InputField, Side, Slot,
-    Targets, add_bearers, add_documents, bearer_assertions, bearer_groups, bearer_positions,
-    check_bounds, documented_groups, documents, elements_lifetime_and_element, fields_in,
-    fixed_decode, plan, profile_documents, record_history_names, record_names, same_layout,
-    slice_lifetime_and_element, value_assertions, width_assertions,
+use crate::emit::fixed_decode;
+use crate::parse::{Channel, Fields, InputField, Targets, bound_keys, check_bounds, fields_in};
+use crate::plan::{
+    ElementType, Side, Slot, elements_lifetime_and_element, plan, record_history_names,
+    record_names, same_layout, slice_lifetime_and_element,
+};
+use crate::validate::{
+    BearerGroup, DocumentedGroup, Documents, add_bearers, add_documents, bearer_assertions,
+    bearer_groups, bearer_positions, documented_groups, documents, profile_documents,
+    value_assertions, width_assertions,
 };
 use crate::{cfg, complete};
 
@@ -232,7 +236,7 @@ impl<'a> Event<'a> {
                 continue;
             };
             if !variant.facts.same_wire(&current) {
-                let (since, before) = crate::command::bound_keys(bundled.catalog.platform);
+                let (since, before) = bound_keys(bundled.catalog.platform);
                 return Err(error(format!(
                     "{c_name} changes its layout in {releases}; if it adds or removes members \
                      there, declare them with #[wire({since} = \"{0}\")] or \

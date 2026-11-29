@@ -14,7 +14,7 @@ use quote::{format_ident, quote};
 use stm32wb_catalog::{Bundled, CommandScope, Error, EventScope};
 
 use crate::cfg;
-use crate::command::Targets;
+use crate::parse::Targets;
 
 /// The kind of entry a declaration covers.
 #[derive(Clone, Copy)]

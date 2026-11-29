@@ -7,7 +7,7 @@ use stm32wb_catalog::{Bundled, ReleaseRange, Version};
 use syn::spanned::Spanned;
 
 use crate::cfg;
-use crate::command::release_runs;
+use crate::validate::release_runs;
 
 pub fn expand(ty: syn::Type) -> syn::Result<TokenStream> {
     crate::per_platform(
