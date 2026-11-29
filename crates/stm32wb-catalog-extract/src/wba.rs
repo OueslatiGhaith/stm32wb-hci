@@ -27,7 +27,7 @@ use std::path::Path;
 use clang::{EntityKind, Index};
 use stm32wb_catalog::{
     Bearer, Field, FieldType, Layout, Platform, ReleaseSource, Snapshot, SnapshotCommand,
-    SnapshotEvent, Version,
+    SnapshotDirect, SnapshotEvent, Version,
 };
 
 use crate::c::{self, CMSIS_PACKING, Shim};
@@ -44,6 +44,7 @@ const INCLUDE_DIR: &str = "ble/stack/include";
 const INTERFACE_DOCUMENT: &str = "ble/stack/doc/STM32WBA_BLE_Wireless_Interface.html";
 /// Headers of `auto/` that declare no commands or events.
 const TYPE_HEADERS: [&str; 3] = ["ble_types.h", "ble_raw_api.h", "ble_vs_codes.h"];
+const RAW_API_HEADER: &str = "ble_raw_api.h";
 const EVENTS_HEADER: &str = "ble_events.h";
 /// Declarations of the headers that are neither commands nor events:
 /// sending and, before 1.4.0, receiving ACL data, and the wrapper's event
@@ -57,6 +58,9 @@ const NOT_INTERFACE: [&str; 3] = [
 /// What a header declares about one function.
 struct Declared {
     parameters: Vec<String>,
+    /// Direct C ABI signature extracted from the command header (absent for
+    /// event callbacks, which return `void`).
+    direct: Option<SnapshotDirect>,
     bearers: Vec<Bearer>,
     domains: Vec<Documented>,
     /// Members whose declared size is only a maximum.
@@ -125,11 +129,17 @@ pub fn extract(
                         .with_context(|| format!("{context} {name}: a parameter has no name"))
                 })
                 .collect::<Result<_>>()?;
+            let direct = if file != EVENTS_HEADER && !NOT_INTERFACE.contains(&name.as_str()) {
+                Some(c::direct_signature(function, &context)?)
+            } else {
+                None
+            };
             let (domains, orphans) = crate::domains::domains_and_orphans(function)
                 .with_context(|| format!("{context} {name}"))?;
             orphaned_lists.extend(orphans.into_iter().map(|orphan| (name.clone(), orphan)));
             let entry = Declared {
                 parameters,
+                direct,
                 bearers: c::bearers(function).with_context(|| format!("{context} {name}"))?,
                 domains,
                 maximum_sized: c::maximum_sized(function),
@@ -140,6 +150,43 @@ pub fn extract(
         }
     }
     let records = records.with_context(|| format!("{}: no headers were parsed", cube.tag))?;
+
+    // From v1.4.0 on, `ble_raw_api.h` declares the uppercase symbols exported
+    // by the prebuilt BLE stack libraries (wrapped by lowercase functions in
+    // `ble_wrap.c`). Earlier releases export the lowercase symbols directly.
+    let raw_api_path = include_dir.join("auto").join(RAW_API_HEADER);
+    let raw_functions = if raw_api_path.exists() {
+        let context = format!("{} {RAW_API_HEADER}", cube.tag);
+        let unit = c::parse_with(
+            index,
+            &raw_api_path,
+            shim,
+            std::slice::from_ref(&include_dir),
+            &[CMSIS_PACKING],
+        )?;
+        let mut raw = BTreeMap::new();
+        for function in c::main_file_entities(&unit) {
+            if function.get_kind() != EntityKind::FunctionDecl {
+                continue;
+            }
+            let symbol = function
+                .get_name()
+                .with_context(|| format!("{context}: a function has no name"))?;
+            let key = symbol.to_ascii_lowercase();
+            // `ble_raw_api.h` declares both command functions and event
+            // callbacks; skip non-command functions (events and helpers).
+            if !functions.contains_key(&key) || NOT_INTERFACE.contains(&key.as_str()) {
+                continue;
+            }
+            let signature = c::direct_signature(function, &context)?;
+            if raw.insert(key, signature).is_some() {
+                bail!("{context}: {symbol} is declared twice");
+            }
+        }
+        Some(raw)
+    } else {
+        None
+    };
 
     let documented = docs::interface_availability(
         &wpan,
@@ -185,6 +232,28 @@ pub fn extract(
                         }
                     });
                 let bearers = resolved_bearers(&mut report, &name, &params, &declared.bearers);
+                let declared_direct = declared
+                    .direct
+                    .as_ref()
+                    .with_context(|| format!("{}: {name} has no direct C signature", cube.tag))?;
+                let direct = match &raw_functions {
+                    Some(raw) => {
+                        let raw_sig = raw.get(&name).with_context(|| {
+                            format!("{}: {RAW_API_HEADER} does not declare {name}", cube.tag)
+                        })?;
+                        if raw_sig.params != declared_direct.params {
+                            bail!(
+                                "{}: {RAW_API_HEADER} {} parameters {:?} differ from header {name} {:?}",
+                                cube.tag,
+                                raw_sig.symbol,
+                                raw_sig.params,
+                                declared_direct.params
+                            );
+                        }
+                        raw_sig.clone()
+                    }
+                    None => declared_direct.clone(),
+                };
                 report.commands += 1;
                 commands.push(SnapshotCommand {
                     scope,
@@ -196,7 +265,7 @@ pub fn extract(
                     returns,
                     structs,
                     bearers,
-                    direct: None,
+                    direct: Some(direct),
                     domains,
                 });
             }

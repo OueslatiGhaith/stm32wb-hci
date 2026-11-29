@@ -597,63 +597,70 @@ impl Catalog {
             {
                 check_range(*range, &label)?;
             }
-            if !command.direct.is_empty() {
-                if self.platform != Platform::Stm32wba {
+            match self.platform {
+                Platform::Stm32wb if !command.direct.is_empty() => {
                     return Err(Error::invalid(format!(
                         "{}: direct signatures apply only to STM32WBA",
                         label()
                     )));
                 }
-                let direct_ranges = command
-                    .direct
-                    .iter()
-                    .map(|signature| signature.releases)
-                    .collect::<Vec<_>>();
-                for (index, range) in direct_ranges.iter().enumerate() {
-                    if direct_ranges[index + 1..]
+                Platform::Stm32wb => {}
+                Platform::Stm32wba => {
+                    let direct_ranges = command
+                        .direct
                         .iter()
-                        .any(|other| range.overlaps(*other))
-                    {
+                        .map(|signature| signature.releases)
+                        .collect::<Vec<_>>();
+                    for (index, range) in direct_ranges.iter().enumerate() {
+                        if direct_ranges[index + 1..]
+                            .iter()
+                            .any(|other| range.overlaps(*other))
+                        {
+                            return Err(Error::invalid(format!(
+                                "{}: overlapping direct ranges",
+                                label()
+                            )));
+                        }
+                    }
+                    let defined = versions
+                        .iter()
+                        .copied()
+                        .filter(|version| definitions.iter().any(|range| range.contains(*version)))
+                        .collect::<Vec<_>>();
+                    let covered = versions
+                        .iter()
+                        .copied()
+                        .filter(|version| {
+                            direct_ranges.iter().any(|range| range.contains(*version))
+                        })
+                        .collect::<Vec<_>>();
+                    if covered != defined {
                         return Err(Error::invalid(format!(
-                            "{}: overlapping direct ranges",
+                            "{}: direct signatures do not cover exactly the defined releases",
                             label()
                         )));
                     }
-                }
-                let defined = versions
-                    .iter()
-                    .copied()
-                    .filter(|version| definitions.iter().any(|range| range.contains(*version)))
-                    .collect::<Vec<_>>();
-                let covered = versions
-                    .iter()
-                    .copied()
-                    .filter(|version| direct_ranges.iter().any(|range| range.contains(*version)))
-                    .collect::<Vec<_>>();
-                if covered != defined {
-                    return Err(Error::invalid(format!(
-                        "{}: direct signatures do not cover exactly the defined releases",
-                        label()
-                    )));
-                }
-                for signature in &command.direct {
-                    let context = || format!("{} ({}) direct", label(), signature.releases);
-                    direct::validate_signature(signature)
-                        .map_err(|error| error.context(context()))?;
-                    for &release in versions
-                        .iter()
-                        .filter(|release| signature.releases.contains(**release))
-                    {
-                        let definition = command
-                            .definition_at(release)
-                            .expect("direct range covers defined releases");
-                        direct::validate_against_layout(
-                            signature,
-                            definition.completion,
-                            &definition.params,
-                            definition.returns.as_ref(),
-                        )
-                        .map_err(|error| error.context(format!("{} in {release}", context())))?;
+                    for signature in &command.direct {
+                        let context = || format!("{} ({}) direct", label(), signature.releases);
+                        direct::validate_signature(signature)
+                            .map_err(|error| error.context(context()))?;
+                        for &release in versions
+                            .iter()
+                            .filter(|release| signature.releases.contains(**release))
+                        {
+                            let definition = command
+                                .definition_at(release)
+                                .expect("direct range covers defined releases");
+                            direct::validate_against_layout(
+                                signature,
+                                definition.completion,
+                                &definition.params,
+                                definition.returns.as_ref(),
+                            )
+                            .map_err(|error| {
+                                error.context(format!("{} in {release}", context()))
+                            })?;
+                        }
                     }
                 }
             }

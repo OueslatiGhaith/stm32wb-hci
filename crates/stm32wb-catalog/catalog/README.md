@@ -135,6 +135,10 @@ but no C fills or reads them. So its catalog takes:
   event payload must be the members its `ble_events.h` callback receives, in
   order, and a command's function must take its parameters followed by the
   `_rp0` members after Status that do not echo one of them;
+- each command's C ABI signature (`[[commands.direct]]`: exported symbol and
+  typed parameters) from `ble_raw_api.h` from 1.4.0 on (uppercase symbols)
+  and from `ble_*_aci.h` / `ble_hci_le.h` before 1.4.0 (lowercase symbols),
+  checked against its resolved parameter and return layouts;
 - values, bearers, and statuses as on STM32WB. A value labelled for one
   platform, such as `(only for STM32WB)` or `[not supported on STM32WBA]`,
   applies only to that platform's profiles.

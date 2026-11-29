@@ -1020,3 +1020,88 @@ fn declared_parts_have_no_gaps() {
     };
     assert!(reason.contains("aci_x_cp2 follows a gap"), "{reason}");
 }
+
+#[test]
+fn direct_signatures_read_exact_symbols_and_c_types() {
+    let source = r#"
+typedef __PACKED_UNION { uint16_t Uuid_16; uint8_t Uuid_128[16]; } Service_UUID_t;
+typedef __PACKED_STRUCT { uint8_t Address_Type; uint8_t Address[6]; } Bonded_Device_Entry_t;
+tBleStatus ACI_GATT_ADD_SERVICE(
+    uint8_t Service_UUID_Type,
+    const Service_UUID_t* Service_UUID,
+    uint8_t Service_Type,
+    uint8_t Max_Attribute_Records,
+    uint16_t* Service_Handle
+);
+tBleStatus aci_gap_get_bonded_devices(
+    uint8_t* Num_of_Addresses,
+    Bonded_Device_Entry_t* Bonded_Device_Entry
+);
+void bad_return(uint8_t A);
+tBleStatus bad_param(void* Raw);
+"#;
+    let signatures = with_fixture(source, |unit| {
+        c::main_file_entities(unit)
+            .into_iter()
+            .filter(|entity| entity.get_kind() == clang::EntityKind::FunctionDecl)
+            .filter(|entity| {
+                !matches!(
+                    entity.get_name().as_deref(),
+                    Some("hci_send_req" | "Osal_MemCpy" | "Osal_MemSet")
+                )
+            })
+            .map(|entity| {
+                let name = entity.get_name().unwrap();
+                (name, c::direct_signature(entity, "fixture"))
+            })
+            .collect::<BTreeMap<_, _>>()
+    });
+
+    let add = signatures["ACI_GATT_ADD_SERVICE"].as_ref().unwrap();
+    assert_eq!(add.symbol, "ACI_GATT_ADD_SERVICE");
+    let rendered = add
+        .params
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        rendered,
+        [
+            "Service_UUID_Type: u8",
+            "Service_UUID: *const Service_UUID_t",
+            "Service_Type: u8",
+            "Max_Attribute_Records: u8",
+            "Service_Handle: *mut u16",
+        ]
+    );
+
+    let bonded = signatures["aci_gap_get_bonded_devices"].as_ref().unwrap();
+    assert_eq!(bonded.symbol, "aci_gap_get_bonded_devices");
+    let rendered = bonded
+        .params
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        rendered,
+        [
+            "Num_of_Addresses: *mut u8",
+            "Bonded_Device_Entry: *mut Bonded_Device_Entry_t",
+        ]
+    );
+
+    assert!(
+        signatures["bad_return"]
+            .as_ref()
+            .unwrap_err()
+            .to_string()
+            .contains("return type")
+    );
+    assert!(
+        signatures["bad_param"]
+            .as_ref()
+            .unwrap_err()
+            .to_string()
+            .contains("unsupported direct C type")
+    );
+}
