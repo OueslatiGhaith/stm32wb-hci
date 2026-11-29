@@ -4,8 +4,8 @@ use itertools::Itertools;
 
 use crate::annotations::{Annotation, Annotations, LayoutSlot};
 use crate::{
-    Bundled, Catalog, Command, CommandDefinition, Error, Event, EventDefinition, Family, Field,
-    Layout, Profile, Structs, Version, profiles_at,
+    Bundled, Catalog, Command, CommandDefinition, DirectSignature, Error, Event, EventDefinition,
+    Family, Field, Layout, Profile, Structs, Version, profiles_at,
 };
 
 /// One Cube release running one stack profile.
@@ -53,6 +53,7 @@ pub struct ActiveCommand<'a> {
     pub command: &'a Command,
     pub name: &'a str,
     pub definition: &'a CommandDefinition,
+    pub direct: Option<&'a DirectSignature>,
     pub params: ResolvedLayout<'a>,
     pub returns: Option<ResolvedLayout<'a>>,
     /// Set when an annotation places the command outside this crate's scope.
@@ -165,6 +166,7 @@ impl Bundled {
                 let commands = view.commands().map(|command| {
                     [
                         ptr(command.definition),
+                        command.direct.map_or(0, ptr),
                         annotation(command.params.provenance),
                         command
                             .returns
@@ -175,6 +177,7 @@ impl Bundled {
                 let events = view.events().map(|event| {
                     [
                         ptr(event.definition),
+                        0,
                         annotation(event.payload.provenance),
                         0,
                         event.excluded.map_or(0, ptr),
@@ -217,6 +220,7 @@ pub(crate) fn active_command<'a>(
         command,
         name,
         definition,
+        direct: command.direct_at(release),
         params: resolve(LayoutSlot::Params, &definition.params),
         returns: definition
             .returns

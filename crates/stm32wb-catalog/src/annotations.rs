@@ -385,5 +385,31 @@ fn audit_one(annotation: &Annotation, catalog: &Catalog) -> Result<(), Error> {
                 .map_err(|error| error.context(context()))?;
         }
     }
+    if let Entry::Command(command) = &entry
+        && !annotation.exclude
+    {
+        for release in releases.iter().copied().filter(|release| defined(*release)) {
+            if let Some(direct) = command.direct_at(release) {
+                let definition = command.definition_at(release).expect("release is defined");
+                let resolved_params = annotation
+                    .params
+                    .as_ref()
+                    .map(|fields| Layout::Fields(fields.clone()))
+                    .unwrap_or_else(|| definition.params.clone());
+                let resolved_returns = annotation
+                    .returns
+                    .as_ref()
+                    .map(|fields| Layout::Fields(fields.clone()))
+                    .or_else(|| definition.returns.clone());
+                crate::direct::validate_against_layout(
+                    direct,
+                    definition.completion,
+                    &resolved_params,
+                    resolved_returns.as_ref(),
+                )
+                .map_err(|error| error.context(format!("{label} in {release}")))?;
+            }
+        }
+    }
     Ok(())
 }

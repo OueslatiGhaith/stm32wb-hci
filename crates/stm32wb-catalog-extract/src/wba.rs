@@ -196,6 +196,7 @@ pub fn extract(
                     returns,
                     structs,
                     bearers,
+                    direct: None,
                     domains,
                 });
             }
