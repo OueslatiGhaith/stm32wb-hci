@@ -85,5 +85,8 @@ jobs:
         run: |
           git clone --filter=blob:none --no-checkout https://github.com/STMicroelectronics/STM32CubeWB.git STM32CubeWB
           git -C STM32CubeWB fetch --tags --filter=blob:none
+          mkdir -p STM32CubeWB/Middlewares/ST
+          git clone --filter=blob:none --no-checkout https://github.com/STMicroelectronics/stm32-mw-wpan.git STM32CubeWB/Middlewares/ST/STM32_WPAN
+          git -C STM32CubeWB/Middlewares/ST/STM32_WPAN fetch --tags --filter=blob:none
       - name: Re-extract the catalog from the tagged sources
         run: cargo run -p stm32wb-catalog-extract -- check
