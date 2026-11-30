@@ -114,6 +114,18 @@ fn commands_follow_buffer_writes_and_counts() {
         command.proven_counts,
         [("Name_Length".to_owned(), "Name".to_owned(), true)]
     );
+
+    // v1.25.0 renames index_input to in_offset and passes it through rq.clen.
+    let renamed = SET_NAME.replace("index_input", "in_offset");
+    let commands = command_fixture(&renamed).unwrap();
+    assert_eq!(fields(&commands[0].params), fields(&command.params));
+
+    // Increments to a variable other than rq.clen are not trusted.
+    let mismatched = SET_NAME.replace("rq.clen = index_input;", "rq.clen = 0;");
+    let commands = command_fixture(&mismatched).unwrap();
+    assert!(
+        matches!(&commands[0].params, Layout::Unresolved(reason) if reason.contains("increment"))
+    );
 }
 
 #[test]
