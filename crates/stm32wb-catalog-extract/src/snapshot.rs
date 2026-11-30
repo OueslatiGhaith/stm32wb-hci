@@ -6,7 +6,7 @@ use std::path::Path;
 
 use clang::Index;
 use stm32wb_catalog::{
-    CommandScope, Completion, Domain, DomainKind, EventScope, Layout, Platform, Profile,
+    CommandScope, Completion, Domain, DomainKind, EventScope, Field, Layout, Platform, Profile,
     ReleaseSource, Snapshot, SnapshotCommand, SnapshotEvent, Structs, Version,
 };
 
@@ -53,6 +53,10 @@ pub struct Report {
     /// `(entry, member)` for every `Flags:` list dropped because an item is
     /// not a single bit, such as one listing packed subfields.
     pub dropped_flags: Vec<(String, String)>,
+    /// `(entry, member)` for every list dropped because a documented value
+    /// exceeds what the wire member can hold (for example ST's `0..=512` doc
+    /// comment on `u8` `Char_Desc_Value_Max_Len`).
+    pub dropped_out_of_range: Vec<(String, String)>,
     /// `(structure, field)` for every structure field list dropped because
     /// no resolved layout carries the structure.
     pub dropped_field_domains: Vec<(String, String)>,
@@ -86,6 +90,7 @@ impl Report {
             deferred_domains: Vec::new(),
             dropped_domains: Vec::new(),
             dropped_flags: Vec::new(),
+            dropped_out_of_range: Vec::new(),
             dropped_field_domains: Vec::new(),
             deferred_bearers: Vec::new(),
             orphaned_lists: Vec::new(),
@@ -492,6 +497,12 @@ pub fn resolved_domains<'a>(
                 report.dropped_flags.push((name.to_owned(), member.clone()));
                 false
             }
+            Some(Layout::Fields(fields)) if !fits_member(fields, member, domain) => {
+                report
+                    .dropped_out_of_range
+                    .push((name.to_owned(), member.clone()));
+                false
+            }
             Some(Layout::Fields(_)) => {
                 report.domains += 1;
                 true
@@ -511,6 +522,21 @@ pub fn resolved_domains<'a>(
             }
         })
         .collect()
+}
+
+/// Whether every documented item fits the member's wire width (or the member
+/// is absent / non-integer, leaving those errors to catalog validation).
+fn fits_member(fields: &[Field], member: &str, domain: &Domain) -> bool {
+    let Some(field) = fields.iter().find(|field| field.name == member) else {
+        return true;
+    };
+    let Some((min, max)) = stm32wb_catalog::domain::value_range(&field.ty) else {
+        return true;
+    };
+    domain
+        .items
+        .iter()
+        .all(|item| item.first >= min && item.last <= max)
 }
 
 /// Whether a `Flags:` list lists only single bits or a named zero, as values

@@ -311,6 +311,11 @@ fn extract(platform: PlatformArg, cube: &Path, releases: &[Version]) -> Result<C
         for (name, member) in &report.dropped_flags {
             eprintln!("  dropped the flags of {name} {member}: an item is not a single bit");
         }
+        for (name, member) in &report.dropped_out_of_range {
+            eprintln!(
+                "  dropped the values of {name} {member}: a documented value exceeds the wire width"
+            );
+        }
         for (structure, member) in &report.dropped_field_domains {
             eprintln!(
                 "  dropped the values of {structure}.{member}: no resolved layout carries {structure}"

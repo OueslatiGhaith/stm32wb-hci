@@ -929,6 +929,52 @@ fn flags_that_are_not_single_bits_are_dropped() {
 }
 
 #[test]
+fn domains_exceeding_member_width_are_dropped() {
+    // STM32CubeWB 1.25.0 documents `Char_Desc_Value_Max_Len` as `0..=512`
+    // although the wire parameter is a `u8`.
+    let values = |items: &[&str]| Domain {
+        kind: DomainKind::Values,
+        items: items.iter().map(|item| item.parse().unwrap()).collect(),
+        unit_us: None,
+    };
+    let layout = Layout::Fields(vec![
+        stm32wb_catalog::Field::new(
+            "Enc_Key_Size",
+            stm32wb_catalog::FieldType::Scalar(stm32wb_catalog::Scalar::U8),
+        ),
+        stm32wb_catalog::Field::new(
+            "Char_Desc_Value_Max_Len",
+            stm32wb_catalog::FieldType::Scalar(stm32wb_catalog::Scalar::U8),
+        ),
+    ]);
+    let mut report = snapshot::Report::new("1.25.0".parse().unwrap());
+    let kept = snapshot::resolved_domains(
+        &mut report,
+        "aci_gatt_add_char_desc",
+        vec![
+            ("Enc_Key_Size".into(), false, values(&["0x07..=0x10"])),
+            (
+                "Char_Desc_Value_Max_Len".into(),
+                false,
+                values(&["0..=512"]),
+            ),
+        ],
+        |_| Some(&layout),
+    );
+    assert_eq!(
+        kept.iter().map(|(member, _, _)| member).collect::<Vec<_>>(),
+        ["Enc_Key_Size"]
+    );
+    assert_eq!(
+        report.dropped_out_of_range,
+        [(
+            "aci_gatt_add_char_desc".to_owned(),
+            "Char_Desc_Value_Max_Len".to_owned()
+        )]
+    );
+}
+
+#[test]
 fn domains_are_read_not_guessed() {
     let error = |comment: &str| format!("{:#}", crate::domains::domains_in(comment).unwrap_err());
     let unit = error(
