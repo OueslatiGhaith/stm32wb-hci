@@ -1,7 +1,7 @@
 [package]
 name = "stm32wb-hci"
 edition = "2024"
-version = "0.21.0"
+version = "0.22.0"
 rust-version = "1.88"
 authors = [
     "Daniel Gallagher <pdanielgallagher@gmail.com>",
@@ -22,7 +22,7 @@ bt-hci-transport = "0.1.0"
 defmt = { version = "1", optional = true }
 embedded-io = "0.7.1"
 embedded-io-async = "0.7.0"
-stm32wb-hci-macros = { path = "../stm32wb-hci-macros", version = "0.1.2" }
+stm32wb-hci-macros = { path = "../stm32wb-hci-macros", version = "0.2.0" }
 
 [dev-dependencies]
 stm32wb-catalog = { path = "../stm32wb-catalog" }
