@@ -212,6 +212,7 @@ pub fn commands(
             completion: Completion::CommandComplete,
             params,
             returns: Some(returns),
+            status_only_return: false,
             structs,
             bearers: Vec::new(),
             domains: Vec::new(),

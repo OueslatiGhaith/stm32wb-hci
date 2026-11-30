@@ -1117,3 +1117,31 @@ tBleStatus bad_param(void* Raw);
             .contains("unsupported direct C type")
     );
 }
+
+#[test]
+fn documented_completions_update_status_only_wrappers() {
+    let status_only = SET_NAME.replace("rq.event = 0x0F;\n", "");
+    let mut commands = command_fixture(&status_only).unwrap();
+    assert_eq!(commands[0].completion, Completion::CommandComplete);
+    assert!(commands[0].returns.is_some());
+
+    let documented = BTreeMap::from([(
+        crate::docs::Key::Command(CommandScope::Vendor, 0xFC83),
+        crate::docs::Documented {
+            name: "ACI_SET_NAME".to_owned(),
+            profiles: Vec::new(),
+        },
+    )]);
+    let completions =
+        BTreeMap::from([("ACI_SET_NAME".to_owned(), Some(Completion::CommandStatus))]);
+    snapshot::apply_documented_completions(&mut commands, &documented, &completions).unwrap();
+    assert_eq!(commands[0].completion, Completion::CommandStatus);
+    assert_eq!(commands[0].returns, None);
+
+    // A Command Status entry whose wrapper reads a `resp` struct is an error.
+    commands[0].status_only_return = false;
+    let error = snapshot::apply_documented_completions(&mut commands, &documented, &completions)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("returns a payload"), "{error}");
+}

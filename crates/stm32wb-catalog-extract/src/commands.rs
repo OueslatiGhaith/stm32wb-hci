@@ -45,6 +45,8 @@ pub struct ExtractedCommand {
     pub completion: Completion,
     pub params: Layout,
     pub returns: Option<Layout>,
+    /// Whether the wrapper passes `&status` rather than `&resp` in `rq.rparam`.
+    pub status_only_return: bool,
     pub structs: Structs,
     /// Parameters documented to accept an enhanced ATT bearer.
     pub bearers: Vec<Bearer>,
@@ -187,6 +189,7 @@ fn analyze(
         completion,
         params,
         returns,
+        status_only_return: return_variable == "status",
         structs: referenced,
         bearers: c::bearers(function)?,
         domains: crate::domains::domains(function)?,
