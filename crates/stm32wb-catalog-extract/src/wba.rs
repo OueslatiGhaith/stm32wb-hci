@@ -35,7 +35,7 @@ use crate::cube::{CubeTag, WPAN_DIR};
 use crate::docs::{self, Key};
 use crate::domains::Documented;
 use crate::snapshot::{
-    FieldDomains, Report, TRANSPORT_EVENTS, note_unresolved, resolved_domains, transport_event,
+    FieldDomains, Report, TRANSPORT_EVENTS, note_unresolved, resolved_domains_with, transport_event,
 };
 use crate::statuses;
 
@@ -222,14 +222,21 @@ pub fn extract(
                 if let Some(returns) = &returns {
                     note_unresolved(&mut report, &name, "returns", returns);
                 }
-                let domains =
-                    resolved_domains(&mut report, &name, declared.domains.clone(), |returned| {
+                let domains = resolved_domains_with(
+                    &mut report,
+                    &name,
+                    declared.domains.clone(),
+                    |returned| {
                         if returned {
                             returns.as_ref()
                         } else {
                             Some(&params)
                         }
-                    });
+                    },
+                    |member, returned| {
+                        crate::declared::member_scalar(&name, &records, false, returned, member)
+                    },
+                );
                 let bearers = resolved_bearers(&mut report, &name, &params, &declared.bearers);
                 let declared_direct = declared
                     .direct
@@ -295,13 +302,18 @@ pub fn extract(
                     structs.clear();
                 }
                 note_unresolved(&mut report, &name, "payload", &payload);
-                let domains =
-                    resolved_domains(&mut report, &name, callback.domains.clone(), |returned| {
-                        (!returned).then_some(&payload)
-                    })
-                    .into_iter()
-                    .map(|(member, _, domain)| (member, domain))
-                    .collect();
+                let domains = resolved_domains_with(
+                    &mut report,
+                    &name,
+                    callback.domains.clone(),
+                    |returned| (!returned).then_some(&payload),
+                    |member, returned| {
+                        crate::declared::member_scalar(&name, &records, true, returned, member)
+                    },
+                )
+                .into_iter()
+                .map(|(member, _, domain)| (member, domain))
+                .collect();
                 let bearers = resolved_bearers(&mut report, &name, &payload, &callback.bearers);
                 report.events += 1;
                 events.push(SnapshotEvent {
