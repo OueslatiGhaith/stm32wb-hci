@@ -126,3 +126,18 @@ params = [
     "KeyData: [u8; KeySize] (capacity 32)",
     "IV: union(KeyType) { 3 => 12, _ => 0 }",
 ]
+
+# BLE commands whose generated wrapper omits an unused trailing field.
+
+[[annotations]]
+command = "aci_gatt_permit_write"
+releases = "1.25.0"
+source = "ble_gatt_aci.c (v1.25.0), aci_gatt_permit_write: writes Connection_Handle, Attr_Handle, Write_status, Error_Code, and a constant zero Attribute_Val_Length (7 bytes total) without copying Attribute_Val; STM32WB5x Release_Notes.html SWCU1-25105 states Attribute_Val_Length and Attribute_Val are no longer used by the BLE stack"
+reason = "the generated C omits the unused Attribute_Val trailing buffer declared in aci_gatt_permit_write_cp0"
+params = [
+    "Connection_Handle: u16",
+    "Attr_Handle: u16",
+    "Write_status: u8",
+    "Error_Code: u8",
+    "Attribute_Val_Length: u8",
+]
