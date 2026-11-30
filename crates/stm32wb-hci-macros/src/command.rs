@@ -4,7 +4,8 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 use stm32wb_catalog::{
-    Bundled, Completion, DirectSignature, Field, FieldType, Platform, ReleaseRange, Scalar, Structs,
+    Bundled, Completion, DirectSignature, Field, FieldType, Platform, ReleaseRange, Scalar,
+    Structs, UnionVariant,
 };
 
 use crate::emit::{Declares, encoded_command, opcode_group, return_struct};
@@ -13,8 +14,8 @@ use crate::parse::{Targets, bound_keys, check_bounds, fields_in};
 use crate::plan::{Side, plan, record_history_names, record_names, same_layout, snake_case};
 use crate::validate::{
     BearerGroup, DocumentedGroup, Documents, add_bearers, add_documents, bearer_assertions,
-    bearer_groups, bearer_positions, documented_groups, documents, profile_documents,
-    value_assertions, width_assertions,
+    bearer_groups, bearer_positions, documented_groups, documents, extra_union_assertions,
+    profile_documents, value_assertions, width_assertions,
 };
 use crate::{cfg, complete};
 
@@ -172,6 +173,13 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
         releases: command.releases.to_string(),
     }];
     let widths = width_assertions(&cfg, &input.params.name, &params)
+        .chain(extra_union_assertions(
+            &cfg,
+            &input.params.name,
+            &params,
+            facts.params,
+            &command.union_variants,
+        ))
         .chain(bearer_assertions(
             &input.params.name,
             &params,
@@ -324,6 +332,9 @@ struct Command<'a> {
     /// What the catalog documents for each return parameter after the
     /// status, by group of releases.
     return_documented: Vec<DocumentedGroup>,
+    /// Distinct compatible union variant tables seen across merged segments,
+    /// keyed by parameter position.
+    union_variants: Vec<(usize, Vec<&'a [UnionVariant]>)>,
     /// Extracted STM32WBA direct C signatures covering this variant, grouped
     /// by distinct `(symbol, params)` with the targets having each signature.
     direct: Vec<(&'a DirectSignature, TokenStream)>,
@@ -468,10 +479,12 @@ impl<'a> Command<'a> {
                     bearers: Vec::new(),
                     documented: Vec::new(),
                     return_documented: Vec::new(),
+                    union_variants: Vec::new(),
                     direct: Vec::new(),
                 };
                 record_names(&mut variant.param_names, params);
                 record_names(&mut variant.return_names, returns);
+                record_union_variants(&mut variant.union_variants, params);
                 let target = (releases, segment.profiles);
                 let mut documented = Vec::new();
                 let mut return_documented = Vec::new();
@@ -504,6 +517,7 @@ impl<'a> Command<'a> {
             }
             record_names(&mut variant.param_names, current.params);
             record_names(&mut variant.return_names, current.returns);
+            record_union_variants(&mut variant.union_variants, current.params);
             variant.facts = current;
             variant.releases.first = variant.releases.first.min(releases.first);
             variant.releases.last = variant.releases.last.max(releases.last);
@@ -555,6 +569,26 @@ impl<'a> Command<'a> {
                 },
             )
             .collect())
+    }
+}
+
+fn record_union_variants<'a>(
+    seen: &mut Vec<(usize, Vec<&'a [UnionVariant]>)>,
+    members: &'a [Field],
+) {
+    for (position, member) in members.iter().enumerate() {
+        let FieldType::Union { variants, .. } = &member.ty else {
+            continue;
+        };
+        let variants = variants.as_slice();
+        match seen.iter_mut().find(|(pos, _)| *pos == position) {
+            Some((_, list)) => {
+                if !list.contains(&variants) {
+                    list.push(variants);
+                }
+            }
+            None => seen.push((position, vec![variants])),
+        }
     }
 }
 
@@ -993,7 +1027,7 @@ mod tests {
         let error = expand_err(&selective("1.18.0", "&'a [WhitelistEntry]"));
         assert!(
             error.contains(
-                "one layout throughout 1.17.0..=1.24.0; `whitelist_entry` cannot end before 1.18.0"
+                "one layout throughout 1.17.0..=1.25.0; `whitelist_entry` cannot end before 1.18.0"
             ),
             "{error}"
         );
@@ -1144,6 +1178,12 @@ mod tests {
         );
         assert!(
             tokens.contains("union_matches :: < Uuid > (& [(1u64 , 2usize) , (2u64 , 16usize)] , :: core :: option :: Option :: None , 1usize ,)"),
+            "{tokens}"
+        );
+        // v1.25.0 switches aci_gatt_add_service to a ternary, so both variant
+        // tables are checked against Uuid.
+        assert!(
+            tokens.contains("union_matches :: < Uuid > (& [(2u64 , 16usize)] , :: core :: option :: Option :: Some (2usize) , 1usize ,)"),
             "{tokens}"
         );
         assert!(
@@ -1318,7 +1358,7 @@ mod tests {
         );
         assert!(
             tokens
-                .contains("documents privacy_enabled as one of 0, 2 on STM32WB in 1.15.0..=1.24.0"),
+                .contains("documents privacy_enabled as one of 0, 2 on STM32WB in 1.15.0..=1.25.0"),
             "{tokens}"
         );
         assert!(
@@ -1327,7 +1367,7 @@ mod tests {
         );
         assert!(
             tokens.contains(
-                "documents Role as the flags 0x1, 0x2, 0x4, 0x8 on STM32WB in 1.15.0..=1.24.0"
+                "documents Role as the flags 0x1, 0x2, 0x4, 0x8 on STM32WB in 1.15.0..=1.25.0"
             ),
             "{tokens}"
         );
@@ -1452,7 +1492,7 @@ mod tests {
         );
         assert!(
             tokens.contains(
-                "documents Conn_Interval_Min in units of 1250 µs on STM32WB in 1.15.0..=1.24.0"
+                "documents Conn_Interval_Min in units of 1250 µs on STM32WB in 1.15.0..=1.25.0"
             ),
             "{tokens}"
         );
@@ -1497,7 +1537,7 @@ mod tests {
         );
         assert!(
             tokens.contains(
-                "the catalog documents the lengths 6 bytes at 0, 16 bytes at 8, 16 bytes at 24, 6 bytes at 46 for Offset on STM32WB in 1.15.0..=1.24.0"
+                "the catalog documents the lengths 6 bytes at 0, 16 bytes at 8, 16 bytes at 24, 6 bytes at 46 for Offset on STM32WB in 1.15.0..=1.25.0"
             ),
             "{tokens}"
         );
@@ -1605,7 +1645,7 @@ mod tests {
             "{tokens}"
         );
         assert!(
-            tokens.contains("in 1.17.0..=1.24.0; declare it AttBearer"),
+            tokens.contains("in 1.17.0..=1.25.0; declare it AttBearer"),
             "{tokens}"
         );
 
