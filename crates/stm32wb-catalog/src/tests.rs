@@ -915,7 +915,7 @@ fn bundled_wba_catalog_is_valid_and_audited() {
     assert!(
         wba.catalog
             .versions()
-            .any(|release| release == Version::new(1, 10, 0))
+            .any(|release| release == Version::new(1, 11, 0))
     );
     assert!(
         wba.catalog
@@ -933,7 +933,7 @@ fn bundled_wba_catalog_is_valid_and_audited() {
     // Link Layer Only Basic was dropped in 1.8.0, and Basic Plus added in
     // 1.5.0.
     let first = wba.catalog.profiles_in(Version::new(1, 0, 0));
-    let last = wba.catalog.profiles_in(Version::new(1, 10, 0));
+    let last = wba.catalog.profiles_in(Version::new(1, 11, 0));
     assert!(first.contains(&Profile::WbaLinkLayerOnlyBasic));
     assert!(!first.contains(&Profile::WbaBasicPlus));
     assert!(!last.contains(&Profile::WbaLinkLayerOnlyBasic));
