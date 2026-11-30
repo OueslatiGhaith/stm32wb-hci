@@ -28,9 +28,9 @@ wire_values! {
         /// The peer is in the blacklist, so the pairing it requested cannot
         /// be performed.
         DeviceInBlacklist = 0x59,
-        /// No CSRK was found to validate an incoming signed packet; STM32WBA
-        /// dropped it in 1.10.0.
-        #[cfg(not(wba_since_1_10_0))]
+        /// No CSRK was found to validate an incoming signed packet; STM32WB
+        /// dropped it in 1.25.0 and STM32WBA in 1.10.0.
+        #[cfg(not(any(wb_since_1_25_0, wba_since_1_10_0)))]
         CsrkNotFound = 0x5A,
         /// No IRK was found.
         IrkNotFound = 0x5B,

@@ -137,8 +137,8 @@ wire_flags! {
         /// `CHAR_PROP_INDICATE`.
         const INDICATE = 0x20;
         /// `CHAR_PROP_SIGNED_WRITE`: authenticated signed writes, which
-        /// STM32WBA dropped in 1.10.0.
-        #[cfg(not(wba_since_1_10_0))]
+        /// STM32WB dropped in 1.25.0 and STM32WBA in 1.10.0.
+        #[cfg(not(any(wb_since_1_25_0, wba_since_1_10_0)))]
         const SIGNED_WRITE = 0x40;
         /// `CHAR_PROP_EXT`: extended properties.
         const EXTENDED_PROPERTIES = 0x80;
@@ -180,8 +180,9 @@ wire_flags! {
         const WRITE = 0x02;
         /// `WRITE_WO_RESP`.
         const WRITE_WITHOUT_RESPONSE = 0x04;
-        /// `SIGNED_WRITE`, which STM32WBA dropped in 1.10.0.
-        #[cfg(not(wba_since_1_10_0))]
+        /// `SIGNED_WRITE`, which STM32WB dropped in 1.25.0 and STM32WBA in
+        /// 1.10.0.
+        #[cfg(not(any(wb_since_1_25_0, wba_since_1_10_0)))]
         const SIGNED_WRITE = 0x08;
     }
 }
@@ -301,6 +302,10 @@ wire_flags! {
         const APPEARANCE_WRITABLE = 0x0000_0100;
         /// Support enhanced ATT.
         const ENHANCED_ATT = 0x0000_0200;
+        /// Do not expire non-resolvable private addresses, on STM32WB from
+        /// 1.25.0.
+        #[cfg(wb_since_1_25_0)]
+        const NO_NRPA_TIMEOUT = 0x0000_0400;
     }
 }
 

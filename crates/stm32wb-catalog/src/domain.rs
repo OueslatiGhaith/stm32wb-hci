@@ -29,7 +29,7 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use serde_with::{DeserializeFromStr, SerializeDisplay};
 
-use crate::{Element, Error, Field, FieldType, Layout, Platform, Profile, ReleaseRange, Scalar};
+use crate::{Element, Error, FieldType, Layout, Platform, Profile, ReleaseRange, Scalar};
 
 /// One documented value, or an inclusive range of them, with its label.
 #[derive(
@@ -306,34 +306,25 @@ fn scalar_range(scalar: Scalar) -> (i64, i64) {
     }
 }
 
-/// A domain belongs to an integer member of the layout, or to an array of
-/// integers whose every element it constrains, lists distinct items
-/// in ascending order, holds only values the member can encode, and, for
-/// flags, lists single bits or a named zero. The domain of an unresolved
-/// layout is checked against the annotation supplying it.
-pub(crate) fn validate_domain(layout: &Layout, domain: &MemberDomain) -> Result<(), Error> {
-    let member = &domain.member;
-    let Layout::Fields(fields) = layout else {
-        return Ok(());
-    };
+/// The value range a wire member can hold (including the signed two's-complement
+/// reading headers use for unsigned bytes like dBm levels), or `None` if `ty` is
+/// not an integer, an up-to-8-byte array, or an integer array.
+pub fn value_range(ty: &FieldType) -> Option<(i64, i64)> {
+    value_range_and_name(ty).map(|(min, max, _)| (min, max))
+}
+
+fn value_range_and_name(ty: &FieldType) -> Option<(i64, i64, String)> {
     // A byte array of up to 8 bytes, such as an event mask, is a
     // little-endian integer on the wire.
-    let (min, max, type_name) = match fields.iter().find(|field| field.name == *member) {
-        Some(Field {
-            ty: FieldType::Scalar(scalar) | FieldType::Optional(scalar),
-            ..
-        }) => {
+    let (min, max, type_name) = match ty {
+        FieldType::Scalar(scalar) | FieldType::Optional(scalar) => {
             let (min, max) = scalar_range(*scalar);
             (min, max, scalar.name().to_owned())
         }
-        Some(Field {
-            ty:
-                FieldType::Array {
-                    element: Element::Scalar(Scalar::U8),
-                    len: len @ 1..=8,
-                },
-            ..
-        }) => {
+        FieldType::Array {
+            element: Element::Scalar(Scalar::U8),
+            len: len @ 1..=8,
+        } => {
             let (min, max) = scalar_range(match len {
                 1 => Scalar::U8,
                 2 => Scalar::U16,
@@ -344,31 +335,18 @@ pub(crate) fn validate_domain(layout: &Layout, domain: &MemberDomain) -> Result<
             (min, max, format!("[u8; {len}]"))
         }
         // The values of any other array of integers are those of each element.
-        Some(Field {
-            ty:
-                FieldType::Array {
-                    element: Element::Scalar(scalar),
-                    ..
-                }
-                | FieldType::Counted {
-                    element: Element::Scalar(scalar),
-                    ..
-                },
+        FieldType::Array {
+            element: Element::Scalar(scalar),
             ..
-        }) => {
+        }
+        | FieldType::Counted {
+            element: Element::Scalar(scalar),
+            ..
+        } => {
             let (min, max) = scalar_range(*scalar);
             (min, max, format!("{} element", scalar.name()))
         }
-        Some(_) => {
-            return Err(Error::invalid(format!(
-                "{member} has a domain, but is not an integer"
-            )));
-        }
-        None => {
-            return Err(Error::invalid(format!(
-                "{member} has a domain, but is not a member"
-            )));
-        }
+        _ => return None,
     };
     // Headers document some unsigned members, such as a transmit power in
     // dBm, with negative values: the byte's two's-complement reading.
@@ -376,6 +354,29 @@ pub(crate) fn validate_domain(layout: &Layout, domain: &MemberDomain) -> Result<
         -(max + 1) / 2
     } else {
         min
+    };
+    Some((min, max, type_name))
+}
+
+/// A domain belongs to an integer member of the layout, or to an array of
+/// integers whose every element it constrains, lists distinct items
+/// in ascending order, holds only values the member can encode, and, for
+/// flags, lists single bits or a named zero. The domain of an unresolved
+/// layout is checked against the annotation supplying it.
+pub(crate) fn validate_domain(layout: &Layout, domain: &MemberDomain) -> Result<(), Error> {
+    let member = &domain.member;
+    let Layout::Fields(fields) = layout else {
+        return Ok(());
+    };
+    let Some(field) = fields.iter().find(|field| field.name == *member) else {
+        return Err(Error::invalid(format!(
+            "{member} has a domain, but is not a member"
+        )));
+    };
+    let Some((min, max, type_name)) = value_range_and_name(&field.ty) else {
+        return Err(Error::invalid(format!(
+            "{member} has a domain, but is not an integer"
+        )));
     };
     let items = &domain.domain.items;
     if items.is_empty() {

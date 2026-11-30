@@ -91,47 +91,89 @@ pub(crate) fn width_assertions<'a>(
             member,
             variants,
             selector,
-        } => {
-            let ty = &field.ty;
-            let explicit = variants
-                .iter()
-                .filter_map(|variant| {
-                    let width = usize::from(variant.width);
-                    variant.tag.map(|tag| quote!((#tag, #width)))
-                })
-                .collect::<Vec<_>>();
-            let default = match variants.iter().find(|variant| variant.tag.is_none()) {
-                Some(variant) => {
-                    let width = usize::from(variant.width);
-                    quote!(::core::option::Option::Some(#width))
-                }
-                None => quote!(::core::option::Option::None),
-            };
-            let FieldType::Scalar(scalar) = selector.ty else {
-                unreachable!("the catalog validates that selectors are integers")
-            };
-            let selector_width = usize::from(scalar.width());
-            let message = format!(
-                "{owner}.{}: the catalog encodes `{member}`, and the type's \
-                 HciWireUnion::VARIANTS must list exactly those alternatives",
-                field.name
-            )
-            .replace('{', "{{")
-            .replace('}', "}}");
-            Some(quote_spanned! {ty.span()=>
-                #cfg
-                const _: () = ::core::assert!(
-                    ::stm32wb_hci::wire::union_matches::<#ty>(
-                        &[#(#explicit),*],
-                        #default,
-                        #selector_width,
-                    ),
-                    #message
-                );
-            })
-        }
+        } => Some(union_assertion(cfg, owner, field, member, variants, selector)),
         _ => None,
     })
+}
+
+/// Assert that every union slot also matches each distinct compatible variant
+/// table seen in earlier merged releases.
+pub(crate) fn extra_union_assertions<'a>(
+    cfg: &'a Option<TokenStream>,
+    owner: &'a Ident,
+    slots: &'a [Slot<'a>],
+    members: &'a [Field],
+    extra: &'a [(usize, Vec<&'a [stm32wb_catalog::UnionVariant]>)],
+) -> impl Iterator<Item = TokenStream> + 'a {
+    slots.iter().flat_map(move |slot| {
+        let Slot::Union {
+            field,
+            member,
+            variants,
+            selector,
+        } = slot
+        else {
+            return Vec::new();
+        };
+        let position = members
+            .iter()
+            .position(|other| std::ptr::eq(other, *member))
+            .expect("union slot refers to a catalog member");
+        let Some((_, seen)) = extra.iter().find(|(pos, _)| *pos == position) else {
+            return Vec::new();
+        };
+        seen.iter()
+            .filter(|other| **other != *variants)
+            .map(|other| union_assertion(cfg, owner, field, member, other, selector))
+            .collect()
+    })
+}
+
+fn union_assertion(
+    cfg: &Option<TokenStream>,
+    owner: &Ident,
+    field: &crate::parse::InputField,
+    member: &Field,
+    variants: &[stm32wb_catalog::UnionVariant],
+    selector: &Field,
+) -> TokenStream {
+    let ty = &field.ty;
+    let explicit = variants
+        .iter()
+        .filter_map(|variant| {
+            let width = usize::from(variant.width);
+            variant.tag.map(|tag| quote!((#tag, #width)))
+        })
+        .collect::<Vec<_>>();
+    let default = match variants.iter().find(|variant| variant.tag.is_none()) {
+        Some(variant) => {
+            let width = usize::from(variant.width);
+            quote!(::core::option::Option::Some(#width))
+        }
+        None => quote!(::core::option::Option::None),
+    };
+    let FieldType::Scalar(scalar) = selector.ty else {
+        unreachable!("the catalog validates that selectors are integers")
+    };
+    let selector_width = usize::from(scalar.width());
+    let message = format!(
+        "{owner}.{}: the catalog encodes `{member}`, and the type's \
+         HciWireUnion::VARIANTS must list exactly those alternatives",
+        field.name
+    )
+    .replace('{', "{{")
+    .replace('}', "}}");
+    quote_spanned! {ty.span()=>
+        #cfg
+        const _: () = ::core::assert!(
+            ::stm32wb_hci::wire::union_matches::<#ty>(
+                &[#(#explicit),*],
+                #default,
+                #selector_width,
+            ),
+            #message
+        );
+    }
 }
 
 /// Assert at compile time that `ty` stands for the C structure `c_name`.

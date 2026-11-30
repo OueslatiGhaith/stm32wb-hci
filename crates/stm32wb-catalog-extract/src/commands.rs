@@ -1,15 +1,16 @@
 //! Commands from the generated `ble_*_aci.c` and `ble_hci_le.c` wrappers.
 //!
 //! Each wrapper fills one or more packed `<name>_cpN` structures in a command
-//! buffer, adds each member's encoded size to `index_input`, and sends the
-//! buffer with `hci_send_req`. The analysis reads that code through libclang
-//! references rather than text:
+//! buffer, adds each member's encoded size to the local variable passed in
+//! `rq.clen` (`index_input` or `in_offset`), and sends the buffer with
+//! `hci_send_req`. The analysis reads that code through libclang references
+//! rather than text:
 //!
 //! - the opcode is `rq.ogf << 10 | rq.ocf`, and `rq.event = 0x0F` marks a
 //!   Command Status command;
 //! - member order and widths come from the `cpN` structures, and every member
-//!   must be written exactly once, in order, followed by an `index_input`
-//!   increment equal to its encoded size;
+//!   must be written exactly once, in order, followed by a length increment
+//!   equal to its encoded size;
 //! - a variable buffer's element count is the parameter passed as the
 //!   `Osal_MemCpy` length, traced back to the member that parameter was
 //!   assigned to;
@@ -44,6 +45,8 @@ pub struct ExtractedCommand {
     pub completion: Completion,
     pub params: Layout,
     pub returns: Option<Layout>,
+    /// Whether the wrapper passes `&status` rather than `&resp` in `rq.rparam`.
+    pub status_only_return: bool,
     pub structs: Structs,
     /// Parameters documented to accept an enhanced ATT bearer.
     pub bearers: Vec<Bearer>,
@@ -137,11 +140,17 @@ fn analyze(
         .and_then(local)
         .context("rq.rparam does not point to a local variable")?;
 
+    let length_variable = match request.get("clen") {
+        Some(value) => local(*value),
+        None => Some("index_input".to_owned()),
+    };
+
     let mut structs = Structs::new();
     let mut proven_counts = Vec::new();
     let mut byte_counted = Vec::new();
     let params = params_layout(
         name,
+        length_variable.as_deref(),
         &nodes,
         records,
         &mut structs,
@@ -180,6 +189,7 @@ fn analyze(
         completion,
         params,
         returns,
+        status_only_return: return_variable == "status",
         structs: referenced,
         bearers: c::bearers(function)?,
         domains: crate::domains::domains(function)?,
@@ -279,6 +289,7 @@ enum Write<'tu> {
 /// The ordered `cpN` members and how the wrapper writes each of them.
 fn params_layout(
     name: &str,
+    length_variable: Option<&str>,
     nodes: &[Entity<'_>],
     records: &BTreeMap<String, CRecord>,
     structs: &mut Structs,
@@ -347,12 +358,15 @@ fn params_layout(
                 let [left, right] = node.get_children()[..] else {
                     continue;
                 };
-                if local(left).as_deref() != Some("index_input") {
+                let Some(length_variable) = length_variable else {
+                    continue;
+                };
+                if local(left).as_deref() != Some(length_variable) {
                     continue;
                 }
-                let (target, write) = pending
-                    .take()
-                    .ok_or("an index_input increment follows no member write")?;
+                let (target, write) = pending.take().ok_or_else(|| {
+                    format!("a {length_variable} increment follows no member write")
+                })?;
                 if writes.insert(target.clone(), (write, right)).is_some() {
                     return Err(format!(
                         "{}->{} is written more than once",
@@ -372,16 +386,13 @@ fn params_layout(
         }
         if let Some((previous, _)) = pending.replace((target, write)) {
             return Err(format!(
-                "{}->{} is written without an index_input increment",
+                "{}->{} is written without a size increment",
                 previous.0, previous.1
             ));
         }
     }
     if let Some((target, _)) = pending {
-        return Err(format!(
-            "{}->{} has no index_input increment",
-            target.0, target.1
-        ));
+        return Err(format!("{}->{} has no size increment", target.0, target.1));
     }
 
     let mut fields = Vec::new();

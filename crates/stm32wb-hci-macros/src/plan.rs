@@ -120,6 +120,35 @@ pub(crate) fn names_and_types(fields: &Fields) -> (Vec<&Ident>, Vec<&Type>) {
 }
 
 
+/// Whether two union variant tables agree on every selector tag either
+/// explicitly names and on their default width if both have one.
+pub(crate) fn compatible_union_variants(left: &[UnionVariant], right: &[UnionVariant]) -> bool {
+    let width_for = |variants: &[UnionVariant], tag: u64| {
+        variants
+            .iter()
+            .find(|variant| variant.tag == Some(tag))
+            .or_else(|| variants.iter().find(|variant| variant.tag.is_none()))
+            .map(|variant| variant.width)
+    };
+    let default = |variants: &[UnionVariant]| {
+        variants
+            .iter()
+            .find(|variant| variant.tag.is_none())
+            .map(|variant| variant.width)
+    };
+    left.iter()
+        .filter_map(|variant| variant.tag.map(|tag| (tag, variant.width)))
+        .all(|(tag, width)| width_for(right, tag) == Some(width))
+        && right
+            .iter()
+            .filter_map(|variant| variant.tag.map(|tag| (tag, variant.width)))
+            .all(|(tag, width)| width_for(left, tag) == Some(width))
+        && match (default(left), default(right)) {
+            (Some(left), Some(right)) => left == right,
+            _ => true,
+        }
+}
+
 /// Whether two member lists have the same types in the same order, with
 /// counts and selectors referring to the same positions.
 pub(crate) fn same_layout(left: &[Field], right: &[Field]) -> bool {
@@ -153,7 +182,22 @@ pub(crate) fn same_layout(left: &[Field], right: &[Field]) -> bool {
         && left
             .iter()
             .zip(right)
-            .all(|(l, r)| shape(left, l) == shape(right, r))
+            .all(|(l, r)| match (shape(left, l), shape(right, r)) {
+                (
+                    FieldType::Union {
+                        selector: left_selector,
+                        variants: left_variants,
+                    },
+                    FieldType::Union {
+                        selector: right_selector,
+                        variants: right_variants,
+                    },
+                ) => {
+                    left_selector == right_selector
+                        && compatible_union_variants(&left_variants, &right_variants)
+                }
+                (left_shape, right_shape) => left_shape == right_shape,
+            })
 }
 
 
@@ -601,5 +645,36 @@ pub(crate) fn snake_case(member: &str) -> String {
         previous = Some(character);
     }
     name
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn variant(tag: Option<u64>, width: u16) -> UnionVariant {
+        UnionVariant { tag, width }
+    }
+
+    #[test]
+    fn union_variants_match_across_switch_and_ternary() {
+        let switched = [variant(Some(1), 2), variant(Some(2), 16)];
+        let ternary = [variant(Some(2), 16), variant(None, 2)];
+        assert!(compatible_union_variants(&switched, &ternary));
+        assert!(compatible_union_variants(&ternary, &switched));
+
+        // Conflicting widths or extra tags without a matching default do not match.
+        assert!(!compatible_union_variants(
+            &switched,
+            &[variant(Some(2), 16), variant(None, 4)]
+        ));
+        assert!(!compatible_union_variants(
+            &switched,
+            &[variant(Some(1), 2), variant(Some(2), 16), variant(Some(3), 4)]
+        ));
+        assert!(!compatible_union_variants(
+            &[variant(Some(2), 16), variant(None, 2)],
+            &[variant(Some(2), 16), variant(None, 4)]
+        ));
+    }
 }
 

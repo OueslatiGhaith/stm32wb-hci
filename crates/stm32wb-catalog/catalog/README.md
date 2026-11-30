@@ -25,9 +25,11 @@ same way.
    structures alone, by the same rule, or be reported as not doing so.
 2. **ST documents.** Stack-profile availability comes from
    `STM32WB_BLE_Wireless_Interface.html`, whose "Events generated" lists
-   must name the completion event every wrapper waits for; which binaries
-   exist for each MCU family comes from each family's `Release_Notes.html`,
-   whose every binary row must name a known stack profile.
+   must name the completion event every wrapper waits for (and supply the
+   completion from v1.25.0 on, where the generated wrappers omit `rq.event`);
+   which binaries exist for each MCU family comes from each family's
+   `Release_Notes.html`, whose every binary row must name a known stack
+   profile.
 3. **Annotations.** `annotations.toml` holds curated facts no ST artifact
    states in a machine-readable form. Each cites its source, and the audit
    rejects annotations that are dangling, stale, overlapping, or that
@@ -160,7 +162,7 @@ such as `wba_1_10_0`, where STM32WB's are `fw_*`.
 cargo run -p stm32wb-catalog-extract -- audit
 
 # Add a release: extract it with every existing one, then review the diff.
-cargo run -p stm32wb-catalog-extract -- extract --add 1.25.0
+cargo run -p stm32wb-catalog-extract -- extract --add 1.26.0
 git diff crates/stm32wb-catalog/catalog/stm32wb.toml
 
 # Verify the checked-in catalog is what the tagged sources produce.
@@ -175,4 +177,7 @@ cargo run -p stm32wb-catalog-extract -- check --platform stm32wba
 
 The extractor reads a local STM32CubeWB or STM32CubeWBA clone (default
 `./STM32CubeWB` or `./STM32CubeWBA`) from Git objects only, so the clone's
-worktree is never touched. It needs a loadable libclang (for example `libclang-dev` on Debian or Ubuntu).
+worktree is never touched. Releases that pin `Middlewares/ST/STM32_WPAN` as a
+submodule (STM32CubeWB v1.25.0+ and STM32CubeWBA v1.9.0+) need that submodule
+present under `Middlewares/ST/STM32_WPAN`. It needs a loadable libclang (for
+example `libclang-dev` on Debian or Ubuntu).

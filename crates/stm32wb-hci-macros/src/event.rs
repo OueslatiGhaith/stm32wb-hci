@@ -609,7 +609,7 @@ mod tests {
         assert!(
             tokens.contains(
                 "GapPairingRequestEvent.bonded: an event parameter may hold values the catalog \
-                 does not document for Bonded on STM32WB in 1.21.0..=1.24.0"
+                 does not document for Bonded on STM32WB in 1.21.0..=1.25.0"
             ),
             "{tokens}"
         );

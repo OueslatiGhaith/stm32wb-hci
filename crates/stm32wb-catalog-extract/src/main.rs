@@ -259,10 +259,17 @@ fn extract(platform: PlatformArg, cube: &Path, releases: &[Version]) -> Result<C
                 for (name, difference) in &report.declared_differences {
                     eprintln!("  {name} is not reproduced from its structures: {difference}");
                 }
-                eprintln!(
-                    "  {} command completions stated by the interface document, as the code has them",
-                    report.documented_completions
-                );
+                if report.code_completions {
+                    eprintln!(
+                        "  {} command completions stated by the interface document, as the code has them",
+                        report.documented_completions
+                    );
+                } else {
+                    eprintln!(
+                        "  {} command completions taken from the interface document (wrappers omit rq.event)",
+                        report.documented_completions
+                    );
+                }
                 for name in &report.unstated_completions {
                     eprintln!("  the interface document does not state how {name} completes");
                 }
@@ -303,6 +310,11 @@ fn extract(platform: PlatformArg, cube: &Path, releases: &[Version]) -> Result<C
         }
         for (name, member) in &report.dropped_flags {
             eprintln!("  dropped the flags of {name} {member}: an item is not a single bit");
+        }
+        for (name, member) in &report.dropped_out_of_range {
+            eprintln!(
+                "  dropped the values of {name} {member}: a documented value exceeds the wire width"
+            );
         }
         for (structure, member) in &report.dropped_field_domains {
             eprintln!(

@@ -29,7 +29,7 @@ stm32wb-catalog = { path = "../stm32wb-catalog" }
 toml = "1"
 
 [features]
-default = ["fw_1_24_0", "stack-full-extended"]
+default = ["fw_1_25_0", "stack-full-extended"]
 defmt = ["dep:defmt", "bt-hci/defmt", "bt-hci-transport/defmt"]
 
 # Enable exactly one release and one stack profile, both of the same
@@ -52,6 +52,7 @@ fw_1_22_0 = ["_stm32wb"]
 fw_1_22_1 = ["_stm32wb"]
 fw_1_23_0 = ["_stm32wb"]
 fw_1_24_0 = ["_stm32wb"]
+fw_1_25_0 = ["_stm32wb"]
 
 # The BLE stack profile of the CPU2 wireless binary.
 stack-full-extended = ["_stm32wb"]

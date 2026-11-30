@@ -114,6 +114,18 @@ fn commands_follow_buffer_writes_and_counts() {
         command.proven_counts,
         [("Name_Length".to_owned(), "Name".to_owned(), true)]
     );
+
+    // v1.25.0 renames index_input to in_offset and passes it through rq.clen.
+    let renamed = SET_NAME.replace("index_input", "in_offset");
+    let commands = command_fixture(&renamed).unwrap();
+    assert_eq!(fields(&commands[0].params), fields(&command.params));
+
+    // Increments to a variable other than rq.clen are not trusted.
+    let mismatched = SET_NAME.replace("rq.clen = index_input;", "rq.clen = 0;");
+    let commands = command_fixture(&mismatched).unwrap();
+    assert!(
+        matches!(&commands[0].params, Layout::Unresolved(reason) if reason.contains("increment"))
+    );
 }
 
 #[test]
@@ -917,6 +929,52 @@ fn flags_that_are_not_single_bits_are_dropped() {
 }
 
 #[test]
+fn domains_exceeding_member_width_are_dropped() {
+    // STM32CubeWB 1.25.0 documents `Char_Desc_Value_Max_Len` as `0..=512`
+    // although the wire parameter is a `u8`.
+    let values = |items: &[&str]| Domain {
+        kind: DomainKind::Values,
+        items: items.iter().map(|item| item.parse().unwrap()).collect(),
+        unit_us: None,
+    };
+    let layout = Layout::Fields(vec![
+        stm32wb_catalog::Field::new(
+            "Enc_Key_Size",
+            stm32wb_catalog::FieldType::Scalar(stm32wb_catalog::Scalar::U8),
+        ),
+        stm32wb_catalog::Field::new(
+            "Char_Desc_Value_Max_Len",
+            stm32wb_catalog::FieldType::Scalar(stm32wb_catalog::Scalar::U8),
+        ),
+    ]);
+    let mut report = snapshot::Report::new("1.25.0".parse().unwrap());
+    let kept = snapshot::resolved_domains(
+        &mut report,
+        "aci_gatt_add_char_desc",
+        vec![
+            ("Enc_Key_Size".into(), false, values(&["0x07..=0x10"])),
+            (
+                "Char_Desc_Value_Max_Len".into(),
+                false,
+                values(&["0..=512"]),
+            ),
+        ],
+        |_| Some(&layout),
+    );
+    assert_eq!(
+        kept.iter().map(|(member, _, _)| member).collect::<Vec<_>>(),
+        ["Enc_Key_Size"]
+    );
+    assert_eq!(
+        report.dropped_out_of_range,
+        [(
+            "aci_gatt_add_char_desc".to_owned(),
+            "Char_Desc_Value_Max_Len".to_owned()
+        )]
+    );
+}
+
+#[test]
 fn domains_are_read_not_guessed() {
     let error = |comment: &str| format!("{:#}", crate::domains::domains_in(comment).unwrap_err());
     let unit = error(
@@ -1104,4 +1162,32 @@ tBleStatus bad_param(void* Raw);
             .to_string()
             .contains("unsupported direct C type")
     );
+}
+
+#[test]
+fn documented_completions_update_status_only_wrappers() {
+    let status_only = SET_NAME.replace("rq.event = 0x0F;\n", "");
+    let mut commands = command_fixture(&status_only).unwrap();
+    assert_eq!(commands[0].completion, Completion::CommandComplete);
+    assert!(commands[0].returns.is_some());
+
+    let documented = BTreeMap::from([(
+        crate::docs::Key::Command(CommandScope::Vendor, 0xFC83),
+        crate::docs::Documented {
+            name: "ACI_SET_NAME".to_owned(),
+            profiles: Vec::new(),
+        },
+    )]);
+    let completions =
+        BTreeMap::from([("ACI_SET_NAME".to_owned(), Some(Completion::CommandStatus))]);
+    snapshot::apply_documented_completions(&mut commands, &documented, &completions).unwrap();
+    assert_eq!(commands[0].completion, Completion::CommandStatus);
+    assert_eq!(commands[0].returns, None);
+
+    // A Command Status entry whose wrapper reads a `resp` struct is an error.
+    commands[0].status_only_return = false;
+    let error = snapshot::apply_documented_completions(&mut commands, &documented, &completions)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("returns a payload"), "{error}");
 }

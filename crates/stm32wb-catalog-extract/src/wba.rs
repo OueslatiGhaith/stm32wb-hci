@@ -31,7 +31,7 @@ use stm32wb_catalog::{
 };
 
 use crate::c::{self, CMSIS_PACKING, Shim};
-use crate::cube::CubeTag;
+use crate::cube::{CubeTag, WPAN_DIR};
 use crate::docs::{self, Key};
 use crate::domains::Documented;
 use crate::snapshot::{
@@ -39,7 +39,6 @@ use crate::snapshot::{
 };
 use crate::statuses;
 
-pub const WPAN_DIR: &str = "Middlewares/ST/STM32_WPAN";
 const INCLUDE_DIR: &str = "ble/stack/include";
 const INTERFACE_DOCUMENT: &str = "ble/stack/doc/STM32WBA_BLE_Wireless_Interface.html";
 /// Headers of `auto/` that declare no commands or events.

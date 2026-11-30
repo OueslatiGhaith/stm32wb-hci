@@ -985,7 +985,7 @@ fn bundled_system_commands_keep_their_history() {
             "1.16.0..=1.17.3",
             "1.18.0..=1.22.1",
             "1.23.0",
-            "1.24.0"
+            "1.24.0..=1.25.0"
         ]
     );
     let segments = bundled.command_segments("SHCI_C2_THREAD_Init").unwrap();
@@ -1229,7 +1229,7 @@ fn bundled_segments_cover_moved_codes() {
     let first = segments.first().unwrap();
     let last = segments.last().unwrap();
     assert_eq!(first.releases.first, Version::new(1, 15, 0));
-    assert_eq!(last.releases.last, Version::new(1, 24, 0));
+    assert_eq!(last.releases.last, Version::new(1, 25, 0));
     assert_ne!(first.entry.event.code, last.entry.event.code);
 
     let segments = bundled

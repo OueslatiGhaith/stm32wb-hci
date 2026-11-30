@@ -6,16 +6,20 @@ use std::path::Path;
 
 use clang::Index;
 use stm32wb_catalog::{
-    CommandScope, Domain, DomainKind, EventScope, Layout, Platform, Profile, ReleaseSource,
-    Snapshot, SnapshotCommand, SnapshotEvent, Structs, Version,
+    CommandScope, Completion, Domain, DomainKind, EventScope, Field, Layout, Platform, Profile,
+    ReleaseSource, Snapshot, SnapshotCommand, SnapshotEvent, Structs, Version,
 };
 
 use crate::c::{self, Shim};
 use crate::commands::{self, ExtractedCommand};
-use crate::cube::{BLE_CORE_DIR, CubeTag, INTERFACE_DOCUMENT, SHCI_DIR};
+use crate::cube::{CubeTag, WPAN_DIR};
 use crate::docs::{self, Key};
 use crate::events::{self, ExtractedEvent};
 use crate::{shci, statuses};
+
+const BLE_CORE_DIR: &str = "ble/core";
+const SHCI_DIR: &str = "interface/patterns/ble_thread";
+const INTERFACE_DOCUMENT: &str = "ble/core/doc/STM32WB_BLE_Wireless_Interface.html";
 
 /// HCI Command Complete and Command Status.
 pub const TRANSPORT_EVENTS: [(EventScope, u16); 2] =
@@ -31,9 +35,11 @@ pub struct Report {
     /// `(entry, reason)` for the commands and events they do not.
     pub declared_agreements: usize,
     pub declared_differences: Vec<(String, String)>,
-    /// Command completions the interface document states, all matching the
-    /// code, and the commands whose completion it does not state.
+    /// Command completions the interface document states, whether the C
+    /// wrappers themselves also state `rq.event`, and the commands whose
+    /// completion the document does not state.
     pub documented_completions: usize,
+    pub code_completions: bool,
     pub unstated_completions: Vec<String>,
     /// `(entry, layout, reason)` for every layout left unresolved.
     pub unresolved: Vec<(String, &'static str, String)>,
@@ -47,6 +53,10 @@ pub struct Report {
     /// `(entry, member)` for every `Flags:` list dropped because an item is
     /// not a single bit, such as one listing packed subfields.
     pub dropped_flags: Vec<(String, String)>,
+    /// `(entry, member)` for every list dropped because a documented value
+    /// exceeds what the wire member can hold (for example ST's `0..=512` doc
+    /// comment on `u8` `Char_Desc_Value_Max_Len`).
+    pub dropped_out_of_range: Vec<(String, String)>,
     /// `(structure, field)` for every structure field list dropped because
     /// no resolved layout carries the structure.
     pub dropped_field_domains: Vec<(String, String)>,
@@ -73,12 +83,14 @@ impl Report {
             declared_agreements: 0,
             declared_differences: Vec::new(),
             documented_completions: 0,
+            code_completions: true,
             unstated_completions: Vec::new(),
             unresolved: Vec::new(),
             domains: 0,
             deferred_domains: Vec::new(),
             dropped_domains: Vec::new(),
             dropped_flags: Vec::new(),
+            dropped_out_of_range: Vec::new(),
             dropped_field_domains: Vec::new(),
             deferred_bearers: Vec::new(),
             orphaned_lists: Vec::new(),
@@ -167,12 +179,16 @@ pub fn extract(
     version: Version,
 ) -> Result<(Snapshot, Report)> {
     let tag = CubeTag::open(repository, version)?;
-    let tree = tag.materialize(&[BLE_CORE_DIR, SHCI_DIR])?;
-    let core = tree.path().join(BLE_CORE_DIR);
+    let (wpan, prefix) = tag.directory(WPAN_DIR)?;
+    let ble_core = format!("{prefix}{BLE_CORE_DIR}");
+    let shci = format!("{prefix}{SHCI_DIR}");
+    let interface_document = format!("{prefix}{INTERFACE_DOCUMENT}");
+    let tree = wpan.materialize(&[&ble_core, &shci])?;
+    let core = tree.path().join(&ble_core);
     let core_includes = [core.clone(), core.join("template")];
 
-    let mut sources = tag
-        .list(&format!("{BLE_CORE_DIR}/auto"))?
+    let mut sources = wpan
+        .list(&format!("{ble_core}/auto"))?
         .into_iter()
         .filter_map(|path| path.rsplit('/').next().map(str::to_owned))
         .filter(|file| file.ends_with(".c") && file != "ble_events.c")
@@ -188,8 +204,10 @@ pub fn extract(
         field_domains.add(records, &format!("{} {file}", tag.tag))
     };
 
-    let mut extracted_commands: Vec<ExtractedCommand> = Vec::new();
-    let (mut declared_agreements, mut declared_differences) = (0, Vec::new());
+    let documented = docs::interface_availability(&wpan, &interface_document, Platform::Stm32wb)?;
+    let completions = docs::command_completions(&wpan, &interface_document)?;
+
+    let mut ble_files = Vec::new();
     for file in &sources {
         let scope = if file == "ble_hci_le.c" {
             CommandScope::Standard
@@ -201,6 +219,24 @@ pub fn extract(
         document_fields(&records, file)?;
         let extracted = commands::extract(&unit, &records, scope)
             .with_context(|| format!("{} {file}", tag.tag))?;
+        ble_files.push((file.as_str(), extracted, records));
+    }
+
+    // Releases before 1.25.0 set `rq.event = 0x0F` on Command Status wrappers;
+    // from 1.25.0 ST's generator omits the unused field, so completions come
+    // from the interface document, as on STM32WBA.
+    let code_completions = ble_files
+        .iter()
+        .flat_map(|(_, commands, _)| commands)
+        .any(|command| command.completion == Completion::CommandStatus);
+
+    let mut extracted_commands: Vec<ExtractedCommand> = Vec::new();
+    let (mut declared_agreements, mut declared_differences) = (0, Vec::new());
+    for (file, mut extracted, records) in ble_files {
+        if !code_completions {
+            apply_documented_completions(&mut extracted, &documented, &completions)
+                .with_context(|| tag.tag.clone())?;
+        }
         for command in &extracted {
             match compare_declared(command, &records)
                 .with_context(|| format!("{} {file}", tag.tag))?
@@ -226,7 +262,7 @@ pub fn extract(
         }
     }
 
-    let shci_dir = tree.path().join(SHCI_DIR);
+    let shci_dir = tree.path().join(&shci);
     let unit = c::parse(
         index,
         &shci_dir.join("shci/shci.h"),
@@ -267,8 +303,6 @@ pub fn extract(
         }
     }
 
-    let documented = docs::interface_availability(&tag, INTERFACE_DOCUMENT, Platform::Stm32wb)?;
-    let completions = docs::command_completions(&tag, INTERFACE_DOCUMENT)?;
     let mut matched = BTreeSet::new();
     let mut availability = |key: Key, name: &str| -> Result<Vec<Profile>> {
         let entry = documented
@@ -291,6 +325,7 @@ pub fn extract(
         proven_counts,
         declared_agreements,
         declared_differences,
+        code_completions,
         ..Report::new(version)
     };
     let mut commands = Vec::new();
@@ -408,13 +443,42 @@ pub fn extract(
         binaries: docs::binaries(&tag)?,
         commands,
         events,
-        statuses: statuses::extract(&tag, &format!("{BLE_CORE_DIR}/ble_defs.h"))?,
+        statuses: statuses::extract(&wpan, &format!("{ble_core}/ble_defs.h"))?,
         struct_domains,
     };
     if snapshot.binaries.is_empty() {
         bail!("{}: no BLE wireless binaries were found", tag.tag);
     }
     Ok((snapshot, report))
+}
+
+/// When a release's C wrappers omit `rq.event`, apply Command Status
+/// completions from the interface document, rejecting any command whose
+/// wrapper expects a Command Complete return payload.
+pub fn apply_documented_completions(
+    commands: &mut [ExtractedCommand],
+    documented: &BTreeMap<Key, docs::Documented>,
+    completions: &BTreeMap<String, Option<Completion>>,
+) -> Result<()> {
+    for command in commands {
+        let key = Key::Command(command.scope, command.opcode);
+        if let Some(entry) = documented.get(&key)
+            && matches!(
+                completions.get(&entry.name),
+                Some(Some(Completion::CommandStatus))
+            )
+        {
+            if !command.status_only_return {
+                bail!(
+                    "{} is documented as CommandStatus but its wrapper returns a payload",
+                    command.name
+                );
+            }
+            command.completion = Completion::CommandStatus;
+            command.returns = None;
+        }
+    }
+    Ok(())
 }
 
 /// The documented lists whose side has a resolved layout; the others have no
@@ -431,6 +495,12 @@ pub fn resolved_domains<'a>(
         .filter(|(member, returned, domain)| match layout(*returned) {
             Some(Layout::Fields(_)) if !single_bits(domain) => {
                 report.dropped_flags.push((name.to_owned(), member.clone()));
+                false
+            }
+            Some(Layout::Fields(fields)) if !fits_member(fields, member, domain) => {
+                report
+                    .dropped_out_of_range
+                    .push((name.to_owned(), member.clone()));
                 false
             }
             Some(Layout::Fields(_)) => {
@@ -452,6 +522,21 @@ pub fn resolved_domains<'a>(
             }
         })
         .collect()
+}
+
+/// Whether every documented item fits the member's wire width (or the member
+/// is absent / non-integer, leaving those errors to catalog validation).
+fn fits_member(fields: &[Field], member: &str, domain: &Domain) -> bool {
+    let Some(field) = fields.iter().find(|field| field.name == member) else {
+        return true;
+    };
+    let Some((min, max)) = stm32wb_catalog::domain::value_range(&field.ty) else {
+        return true;
+    };
+    domain
+        .items
+        .iter()
+        .all(|item| item.first >= min && item.last <= max)
 }
 
 /// Whether a `Flags:` list lists only single bits or a named zero, as values
