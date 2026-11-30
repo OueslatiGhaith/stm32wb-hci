@@ -77,6 +77,7 @@ stm32wb_hci_macros::vendor_events! {
         aci_gatt_eatt_bearer_event => GattEattBearer(gatt::GattEattBearerEvent),
         aci_gatt_mult_notification_event => GattMultNotification(gatt::GattMultNotificationEvent<'a>),
         aci_gatt_notification_complete_event => GattNotificationComplete(gatt::GattNotificationCompleteEvent),
+        aci_gatt_notification_ll_ack_event => GattNotificationLlAck(gatt::GattNotificationLlAckEvent),
         aci_gatt_read_ext_event => GattReadExt(gatt::GattReadExtEvent<'a>),
         aci_gatt_indication_ext_event => GattIndicationExt(gatt::GattIndicationExtEvent<'a>),
         aci_gatt_notification_ext_event => GattNotificationExt(gatt::GattNotificationExtEvent<'a>),

@@ -707,7 +707,7 @@ vendor_event! {
     /// Pairing needs a passkey; answer with [`GapPassKeyResp`].
     aci_gap_pass_key_req_event => GapPassKeyReqEvent {
         connection_handle: ConnHandle,
-        #[wire(platform = "stm32wba", wba_since = "1.9.0")]
+        #[wire(since = "1.25.0", wba_since = "1.9.0")]
         io_capability: u8,
     }
 }
@@ -1158,6 +1158,15 @@ mod tests {
             Ok(GapBondLostEvent {})
         );
         assert!(GapBondLostEvent::from_hci_bytes_complete(&[0x01, 0x08]).is_err());
+    }
+
+    #[cfg(wb_since_1_25_0)]
+    #[test]
+    fn pass_key_requests_carry_io_capability_from_1_25_0() {
+        let req = GapPassKeyReqEvent::from_hci_bytes_complete(&[0x01, 0x08, 0x04]).unwrap();
+        assert_eq!(req.connection_handle.raw(), 0x0801);
+        assert_eq!(req.io_capability, 0x04);
+        assert!(GapPassKeyReqEvent::from_hci_bytes_complete(&[0x01, 0x08]).is_err());
     }
 }
 

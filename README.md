@@ -14,10 +14,10 @@ Every command and event is checked at compile time against a catalog extracted f
 running on CPU2. Select it with exactly one release feature and one stack profile feature:
 
 ```toml
-stm32wb-hci = { version = "0.21", default-features = false, features = ["fw_1_24_0", "stack-full-extended"] }
+stm32wb-hci = { version = "0.21", default-features = false, features = ["fw_1_25_0", "stack-full-extended"] }
 ```
 
-- `fw_1_15_0` to `fw_1_24_0`: the STM32CubeWB release of the binary.
+- `fw_1_15_0` to `fw_1_25_0`: the STM32CubeWB release of the binary.
 - `stack-full-extended`, `stack-full`, `stack-light`, `stack-hci-layer-extended`,
   `stack-hci-layer`, `stack-hci-adv-scan`: its BLE stack profile.
 

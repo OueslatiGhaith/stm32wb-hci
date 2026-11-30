@@ -158,8 +158,9 @@ wire_values! {
         /// `GAP_OBSERVATION_PROC`, on STM32WBA before 1.10.0.
         #[cfg(not(wba_since_1_10_0))]
         Observation = 0x80,
-        /// `GAP_GENERIC_SCAN_PROC`, on STM32WBA from 1.10.0.
-        #[cfg(wba_since_1_10_0)]
+        /// `GAP_GENERIC_SCAN_PROC`, on STM32WB from 1.25.0 and STM32WBA from
+        /// 1.10.0.
+        #[cfg(any(wb_since_1_25_0, wba_since_1_10_0))]
         GenericScan = 0xB0,
     }
 }
@@ -240,6 +241,9 @@ wire_values! {
         /// No GATT bearer was allocated, from 1.23.0, and STM32CubeWBA 1.7.0.
         #[cfg(any(wb_since_1_23_0, wba_since_1_7_0))]
         GattBearerNotAllocated = 0x07,
+        /// Saving the GATT database failed, on STM32WB from 1.25.0.
+        #[cfg(wb_since_1_25_0)]
+        GattDatabaseSavingIssue = 0x08,
     }
 }
 
@@ -322,28 +326,28 @@ wire_values! {
         /// Clear and set both lists.
         SetBoth = 0x05,
         /// Append the bonded devices, and the devices given, to the
-        /// resolving list, on STM32WBA from 1.10.0.
-        #[cfg(wba_since_1_10_0)]
+        /// resolving list, on STM32WB from 1.25.0 and STM32WBA from 1.10.0.
+        #[cfg(any(wb_since_1_25_0, wba_since_1_10_0))]
         AppendBondedResolvingList = 0x08,
         /// Clear the resolving list and set it to the bonded devices and the
-        /// devices given, on STM32WBA from 1.10.0.
-        #[cfg(wba_since_1_10_0)]
+        /// devices given, on STM32WB from 1.25.0 and STM32WBA from 1.10.0.
+        #[cfg(any(wb_since_1_25_0, wba_since_1_10_0))]
         SetBondedResolvingList = 0x09,
         /// Append the bonded devices, and the devices given, to the Filter
-        /// Accept List, on STM32WBA from 1.10.0.
-        #[cfg(wba_since_1_10_0)]
+        /// Accept List, on STM32WB from 1.25.0 and STM32WBA from 1.10.0.
+        #[cfg(any(wb_since_1_25_0, wba_since_1_10_0))]
         AppendBondedFilterAcceptList = 0x0A,
         /// Clear the Filter Accept List and set it to the bonded devices and
-        /// the devices given, on STM32WBA from 1.10.0.
-        #[cfg(wba_since_1_10_0)]
+        /// the devices given, on STM32WB from 1.25.0 and STM32WBA from 1.10.0.
+        #[cfg(any(wb_since_1_25_0, wba_since_1_10_0))]
         SetBondedFilterAcceptList = 0x0B,
         /// Append the bonded devices, and the devices given, to both lists,
-        /// on STM32WBA from 1.10.0.
-        #[cfg(wba_since_1_10_0)]
+        /// on STM32WB from 1.25.0 and STM32WBA from 1.10.0.
+        #[cfg(any(wb_since_1_25_0, wba_since_1_10_0))]
         AppendBondedBoth = 0x0C,
         /// Clear both lists and set them to the bonded devices and the devices
-        /// given, on STM32WBA from 1.10.0.
-        #[cfg(wba_since_1_10_0)]
+        /// given, on STM32WB from 1.25.0 and STM32WBA from 1.10.0.
+        #[cfg(any(wb_since_1_25_0, wba_since_1_10_0))]
         SetBondedBoth = 0x0D,
     }
 }
@@ -473,9 +477,9 @@ wire_values! {
         Disabled = 0x00,
         /// Report each advertiser once.
         Enabled = 0x01,
-        /// Report each advertiser once per scan period, from 1.22.0, and
-        /// STM32CubeWBA 1.6.0.
-        #[cfg(any(wb_since_1_22_0, wba_since_1_6_0))]
+        /// Report each advertiser once per scan period, in STM32WB
+        /// 1.22.0..=1.24.0 and STM32CubeWBA from 1.6.0.
+        #[cfg(any(all(wb_since_1_22_0, wb_before_1_25_0), wba_since_1_6_0))]
         EnabledPerPeriod = 0x02,
     }
 }
@@ -487,17 +491,19 @@ wire_values! {
         LimitedDiscovery = 0x01,
         /// General discovery.
         GeneralDiscovery = 0x02,
-        /// General connection establishment, on STM32WBA before 1.10.0.
-        #[cfg(not(wba_since_1_10_0))]
+        /// General connection establishment, before 1.25.0 on STM32WB and
+        /// 1.10.0 on STM32WBA.
+        #[cfg(not(any(wb_since_1_25_0, wba_since_1_10_0)))]
         GeneralConnectionEstablishment = 0x10,
-        /// Selective connection establishment, on STM32WBA before 1.10.0.
-        #[cfg(not(wba_since_1_10_0))]
+        /// Selective connection establishment, before 1.25.0 on STM32WB and
+        /// 1.10.0 on STM32WBA.
+        #[cfg(not(any(wb_since_1_25_0, wba_since_1_10_0)))]
         SelectiveConnectionEstablishment = 0x20,
-        /// Observation, on STM32WBA before 1.10.0.
-        #[cfg(not(wba_since_1_10_0))]
+        /// Observation, before 1.25.0 on STM32WB and 1.10.0 on STM32WBA.
+        #[cfg(not(any(wb_since_1_25_0, wba_since_1_10_0)))]
         Observation = 0x80,
-        /// A generic scan, on STM32WBA from 1.10.0.
-        #[cfg(wba_since_1_10_0)]
+        /// A generic scan, on STM32WB from 1.25.0 and STM32WBA from 1.10.0.
+        #[cfg(any(wb_since_1_25_0, wba_since_1_10_0))]
         GenericScan = 0xB0,
     }
 }

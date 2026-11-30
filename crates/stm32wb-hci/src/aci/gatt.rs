@@ -28,7 +28,7 @@ use crate::aci::values::{AttErrorCode, EattBearerState};
     unused_imports,
     reason = "the HCI-layer profiles have no GATT commands"
 )]
-use crate::aci::values::{PermitStatus, ServiceType, SignedWriteMode, WriteMode};
+use crate::aci::values::{PermitStatus, ServiceType, WriteMode};
 #[allow(
     unused_imports,
     reason = "the HCI-layer profiles have no GATT commands"
@@ -343,13 +343,17 @@ vendor_command! {
 
 vendor_command! {
     /// Answer a write the server asked the host to approve. Named
-    /// `aci_gatt_write_resp` before 1.24.0.
+    /// `aci_gatt_write_resp` before 1.24.0. From 1.25.0 on STM32WB the stack
+    /// ignores the attribute value and sends only a zero length byte.
     aci_gatt_permit_write => GattPermitWrite {
         connection_handle: AttBearer,
         attr_handle: u16,
         write_status: PermitStatus,
         error_code: u8,
+        #[wire(before = "1.25.0")]
         attribute_val: &'a [u8],
+        #[wire(platform = "stm32wb", since = "1.25.0")]
+        attribute_val_length: u8,
     }
 }
 
@@ -461,14 +465,12 @@ vendor_command! {
 vendor_command! {
     /// Write `data_length` bytes at `data_pointer` without waiting for a
     /// response. The wireless CPU reads the data from that address, so it
-    /// must stay valid until the write completes. STM32WBA documents
-    /// `signed_mode` as unused from 1.10.0, so it takes an integer there.
+    /// must stay valid until the write completes. STM32WB from 1.25.0 and
+    /// STM32WBA from 1.10.0 document `signed_mode` as unused, so it takes an
+    /// integer.
     aci_gatt_write_without_resp_ext => GattWriteWithoutRespExt {
         connection_handle: ConnHandle,
         attr_handle: u16,
-        #[wire(platform = "stm32wb")]
-        signed_mode: SignedWriteMode,
-        #[wire(platform = "stm32wba")]
         signed_mode: u8,
         data_length: u16,
         data_pointer: u32,
@@ -651,6 +653,15 @@ vendor_event! {
 vendor_event! {
     /// A notification of the attribute went out.
     aci_gatt_notification_complete_event => GattNotificationCompleteEvent {
+        attr_handle: u16,
+    }
+}
+
+vendor_event! {
+    /// A notification of `attr_handle` was acknowledged by the peer at the Link
+    /// Layer.
+    aci_gatt_notification_ll_ack_event => GattNotificationLlAckEvent {
+        connection_handle: ConnHandle,
         attr_handle: u16,
     }
 }
@@ -928,6 +939,25 @@ mod tests {
         let handle: ConnHandle = event.connection_handle;
         assert_eq!(handle.raw(), 0x0801);
         let _ = GattConfirmIndication::new(ConnHandle::new(1));
+    }
+
+    #[cfg(wb_since_1_25_0)]
+    #[test]
+    fn notification_ll_ack_and_permit_write_match_1_25_0() {
+        assert_eq!(GattNotificationLlAckEvent::CODE, 0x0C1C);
+        let ack =
+            GattNotificationLlAckEvent::from_hci_bytes_complete(&[0x01, 0x08, 0x12, 0x00]).unwrap();
+        assert_eq!(ack.connection_handle.raw(), 0x0801);
+        assert_eq!(ack.attr_handle, 0x0012);
+
+        let (bytes, len) = encode(&GattPermitWrite::new(
+            ConnHandle::new(0x0801).into(),
+            0x0012,
+            PermitStatus::Allowed,
+            0,
+            0,
+        ));
+        assert_eq!(bytes[3..len], [0x01, 0x08, 0x12, 0x00, 0x00, 0x00, 0x00]);
     }
 }
 
