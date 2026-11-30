@@ -941,15 +941,19 @@ mod tests {
         let _ = GattConfirmIndication::new(ConnHandle::new(1));
     }
 
-    #[cfg(wb_since_1_25_0)]
+    #[cfg(any(wb_since_1_25_0, wba_since_1_11_0))]
     #[test]
-    fn notification_ll_ack_and_permit_write_match_1_25_0() {
+    fn notification_ll_ack_decodes_handles() {
         assert_eq!(GattNotificationLlAckEvent::CODE, 0x0C1C);
         let ack =
             GattNotificationLlAckEvent::from_hci_bytes_complete(&[0x01, 0x08, 0x12, 0x00]).unwrap();
         assert_eq!(ack.connection_handle.raw(), 0x0801);
         assert_eq!(ack.attr_handle, 0x0012);
+    }
 
+    #[cfg(wb_since_1_25_0)]
+    #[test]
+    fn permit_write_omits_value_from_1_25_0() {
         let (bytes, len) = encode(&GattPermitWrite::new(
             ConnHandle::new(0x0801).into(),
             0x0012,

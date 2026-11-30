@@ -32,10 +32,10 @@ The BLE stack library of STM32WBA is selected the same way, from ST's
 [STM32CubeWBA](https://github.com/STMicroelectronics/STM32CubeWBA) sources:
 
 ```toml
-stm32wb-hci = { version = "0.21", default-features = false, features = ["wba_1_10_0", "stack-wba-full"] }
+stm32wb-hci = { version = "0.21", default-features = false, features = ["wba_1_11_0", "stack-wba-full"] }
 ```
 
-- `wba_1_0_0` to `wba_1_10_0`: the STM32CubeWBA release of the library.
+- `wba_1_0_0` to `wba_1_11_0`: the STM32CubeWBA release of the library.
 - `stack-wba-full`, `stack-wba-basic-plus`, `stack-wba-basic-features`,
   `stack-wba-peripheral-only`, `stack-wba-link-layer-only`,
   `stack-wba-link-layer-only-basic`: its configuration. Basic Plus and Peripheral Only exist from
