@@ -131,6 +131,16 @@ pub(crate) fn expand(
     Ok(tokens)
 }
 
+/// Whether two direct C signatures share the same symbol and parameter ABI
+/// types, ignoring C parameter renames that do not affect the call.
+pub(crate) fn same_abi(a: &DirectSignature, b: &DirectSignature) -> bool {
+    a.symbol == b.symbol
+        && a.params
+            .iter()
+            .map(|param| &param.ty)
+            .eq(b.params.iter().map(|param| &param.ty))
+}
+
 /// Emit `unsafe extern "C"` declarations for the STM32WBA stack function
 /// implementing `c_name`, using the exact symbol and C parameter types
 /// recorded in the catalog for each release range.
@@ -159,7 +169,7 @@ pub(crate) fn expand_extern(c_name: &syn::Ident) -> syn::Result<TokenStream> {
         let target = (segment.releases, segment.profiles);
         match groups
             .iter_mut()
-            .find(|(existing, _)| existing.symbol == signature.symbol && existing.params == signature.params)
+            .find(|(existing, _)| same_abi(existing, signature))
         {
             Some((_, targets)) => targets.push(target),
             None => groups.push((signature, vec![target])),

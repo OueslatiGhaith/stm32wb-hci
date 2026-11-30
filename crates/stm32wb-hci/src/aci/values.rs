@@ -241,8 +241,9 @@ wire_values! {
         /// No GATT bearer was allocated, from 1.23.0, and STM32CubeWBA 1.7.0.
         #[cfg(any(wb_since_1_23_0, wba_since_1_7_0))]
         GattBearerNotAllocated = 0x07,
-        /// Saving the GATT database failed, on STM32WB from 1.25.0.
-        #[cfg(wb_since_1_25_0)]
+        /// Saving the GATT database failed, on STM32WB from 1.25.0 and
+        /// STM32WBA from 1.11.0.
+        #[cfg(any(wb_since_1_25_0, wba_since_1_11_0))]
         GattDatabaseSavingIssue = 0x08,
     }
 }
@@ -849,8 +850,10 @@ wire_values! {
         /// received ACL data, on STM32WBA from 1.5.0.
         #[cfg(wba_since_1_5_0)]
         RxAclControl = 0xC4 => [u8; 2],
-        /// `CONFIG_DATA_LL_ISO_SCHED_MODE_OFFSET`: the link layer's
-        /// isochronous scheduling mode, on STM32WBA from 1.10.0.
+        /// `CONFIG_DATA_LL_ISO_SCHED_MODE_OFFSET` (renamed to
+        /// `CONFIG_DATA_LL_OPTION_FLAGS_OFFSET` in STM32WBA 1.11.0): link
+        /// layer isochronous scheduling mode / option flags, on STM32WBA from
+        /// 1.10.0.
         #[cfg(wba_since_1_10_0)]
         IsoSchedulingMode = 0xC5 => [u8; 1],
         /// `CONFIG_DATA_LL_MAX_DATA_EXT_OFFSET`: the largest data length

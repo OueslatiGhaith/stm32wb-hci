@@ -2,8 +2,12 @@
 
 #![allow(non_snake_case, clippy::missing_safety_doc)]
 
-#[cfg(all(feature = "direct", feature = "wba_1_10_0", feature = "stack-wba-full"))]
-mod wba_1_10_0 {
+#[cfg(all(
+    feature = "direct",
+    any(feature = "wba_1_10_0", feature = "wba_1_11_0"),
+    feature = "stack-wba-full"
+))]
+mod wba_latest {
     use std::sync::Mutex;
 
     use bt_hci::FromHciBytes;

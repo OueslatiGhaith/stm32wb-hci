@@ -306,6 +306,19 @@ wire_flags! {
         /// 1.25.0.
         #[cfg(wb_since_1_25_0)]
         const NO_NRPA_TIMEOUT = 0x0000_0400;
+        /// Support Connected Isochronous Streams, on STM32WBA from 1.11.0.
+        #[cfg(wba_since_1_11_0)]
+        const CONNECTED_ISOCHRONOUS_STREAM = 0x0001_0000;
+        /// Support Broadcast Isochronous Streams, on STM32WBA from 1.11.0.
+        #[cfg(wba_since_1_11_0)]
+        const BROADCAST_ISOCHRONOUS_STREAM = 0x0002_0000;
+        /// Support Periodic Advertising with Responses, on STM32WBA from
+        /// 1.11.0.
+        #[cfg(wba_since_1_11_0)]
+        const PERIODIC_ADVERTISING_WITH_RESPONSES = 0x0004_0000;
+        /// Support Channel Sounding, on STM32WBA from 1.11.0.
+        #[cfg(wba_since_1_11_0)]
+        const CHANNEL_SOUNDING = 0x0008_0000;
     }
 }
 
@@ -401,5 +414,16 @@ mod tests {
         assert_eq!(GapEventMask::all().bits(), 0x0FBF);
         assert_eq!(GattEventMask::from_bits(0x08), None);
         assert!(!flags_documented::<GapEventMask>(0x0FAF));
+    }
+
+    #[cfg(wba_since_1_11_0)]
+    #[test]
+    fn wba_1_11_0_adds_feature_reset_options() {
+        let options = ResetOptions::CONNECTED_ISOCHRONOUS_STREAM
+            | ResetOptions::BROADCAST_ISOCHRONOUS_STREAM
+            | ResetOptions::PERIODIC_ADVERTISING_WITH_RESPONSES
+            | ResetOptions::CHANNEL_SOUNDING;
+        assert_eq!(options.bits(), 0x000F_0000);
+        assert_eq!(ResetOptions::all().bits(), 0x000F_03EF);
     }
 }

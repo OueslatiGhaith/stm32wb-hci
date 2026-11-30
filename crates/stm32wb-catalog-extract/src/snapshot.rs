@@ -6,8 +6,8 @@ use std::path::Path;
 
 use clang::Index;
 use stm32wb_catalog::{
-    CommandScope, Completion, Domain, DomainKind, EventScope, Field, Layout, Platform, Profile,
-    ReleaseSource, Snapshot, SnapshotCommand, SnapshotEvent, Structs, Version,
+    CommandScope, Completion, Domain, DomainKind, EventScope, Field, FieldType, Layout, Platform,
+    Profile, ReleaseSource, Scalar, Snapshot, SnapshotCommand, SnapshotEvent, Structs, Version,
 };
 
 use crate::c::{self, Shim};
@@ -490,6 +490,18 @@ pub fn resolved_domains<'a>(
     domains: Vec<crate::domains::Documented>,
     layout: impl Fn(bool) -> Option<&'a Layout>,
 ) -> Vec<crate::domains::Documented> {
+    resolved_domains_with(report, name, domains, layout, |_, _| None)
+}
+
+/// Like [`resolved_domains`], also checking domains on unresolved layouts
+/// against `unresolved_scalar` when a member's declared wire width is known.
+pub fn resolved_domains_with<'a>(
+    report: &mut Report,
+    name: &str,
+    domains: Vec<crate::domains::Documented>,
+    layout: impl Fn(bool) -> Option<&'a Layout>,
+    unresolved_scalar: impl Fn(&str, bool) -> Option<Scalar>,
+) -> Vec<crate::domains::Documented> {
     domains
         .into_iter()
         .filter(|(member, returned, domain)| match layout(*returned) {
@@ -508,6 +520,14 @@ pub fn resolved_domains<'a>(
                 true
             }
             Some(Layout::Unresolved(_)) => {
+                if let Some(scalar) = unresolved_scalar(member, *returned)
+                    && !fits_type(&FieldType::Scalar(scalar), domain)
+                {
+                    report
+                        .dropped_out_of_range
+                        .push((name.to_owned(), member.clone()));
+                    return false;
+                }
                 report.domains += 1;
                 report
                     .deferred_domains
@@ -530,7 +550,11 @@ fn fits_member(fields: &[Field], member: &str, domain: &Domain) -> bool {
     let Some(field) = fields.iter().find(|field| field.name == member) else {
         return true;
     };
-    let Some((min, max)) = stm32wb_catalog::domain::value_range(&field.ty) else {
+    fits_type(&field.ty, domain)
+}
+
+fn fits_type(ty: &FieldType, domain: &Domain) -> bool {
+    let Some((min, max)) = stm32wb_catalog::domain::value_range(ty) else {
         return true;
     };
     domain

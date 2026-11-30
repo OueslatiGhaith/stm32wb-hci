@@ -972,6 +972,91 @@ fn domains_exceeding_member_width_are_dropped() {
             "Char_Desc_Value_Max_Len".to_owned()
         )]
     );
+
+    // On STM32WBA, `aci_gatt_add_char_desc` has an unresolved union layout, so
+    // the width check falls back to its declared `_cpN` scalar member.
+    let unresolved = Layout::Unresolved("Char_Desc_Uuid_t is a union without a selector".into());
+    let mut records = BTreeMap::new();
+    records.insert(
+        "aci_gatt_add_char_desc_cp0".into(),
+        c::CRecord {
+            packed: true,
+            union: false,
+            size: 16,
+            fields: vec![c::CField {
+                name: "Char_Desc_Uuid".into(),
+                ty: c::CType::Record("Char_Desc_Uuid_t".into()),
+                comment: None,
+            }],
+        },
+    );
+    records.insert(
+        "aci_gatt_add_char_desc_cp1".into(),
+        c::CRecord {
+            packed: true,
+            union: false,
+            size: 1,
+            fields: vec![c::CField {
+                name: "Char_Desc_Value_Max_Len".into(),
+                ty: c::CType::Scalar(stm32wb_catalog::Scalar::U8),
+                comment: None,
+            }],
+        },
+    );
+    records.insert(
+        "aci_gatt_add_char_desc_cp2".into(),
+        c::CRecord {
+            packed: true,
+            union: false,
+            size: 1,
+            fields: vec![c::CField {
+                name: "Enc_Key_Size".into(),
+                ty: c::CType::Scalar(stm32wb_catalog::Scalar::U8),
+                comment: None,
+            }],
+        },
+    );
+    let mut report = snapshot::Report::new("1.11.0".parse().unwrap());
+    let kept = snapshot::resolved_domains_with(
+        &mut report,
+        "aci_gatt_add_char_desc",
+        vec![
+            ("Enc_Key_Size".into(), false, values(&["7..=16"])),
+            (
+                "Char_Desc_Value_Max_Len".into(),
+                false,
+                values(&["0..=512"]),
+            ),
+        ],
+        |_| Some(&unresolved),
+        |member, returned| {
+            crate::declared::member_scalar(
+                "aci_gatt_add_char_desc",
+                &records,
+                false,
+                returned,
+                member,
+            )
+        },
+    );
+    assert_eq!(
+        kept.iter().map(|(member, _, _)| member).collect::<Vec<_>>(),
+        ["Enc_Key_Size"]
+    );
+    assert_eq!(
+        report.deferred_domains,
+        [(
+            "aci_gatt_add_char_desc".to_owned(),
+            "Enc_Key_Size".to_owned()
+        )]
+    );
+    assert_eq!(
+        report.dropped_out_of_range,
+        [(
+            "aci_gatt_add_char_desc".to_owned(),
+            "Char_Desc_Value_Max_Len".to_owned()
+        )]
+    );
 }
 
 #[test]

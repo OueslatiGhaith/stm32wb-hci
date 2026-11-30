@@ -525,9 +525,10 @@ impl<'a> Command<'a> {
             targets.push(target);
             add_bearers(groups, bearers, target);
             if let Some(signature) = direct {
-                match direct_groups.iter_mut().find(|(existing, _)| {
-                    existing.symbol == signature.symbol && existing.params == signature.params
-                }) {
+                match direct_groups
+                    .iter_mut()
+                    .find(|(existing, _)| crate::direct::same_abi(existing, signature))
+                {
                     Some((_, targets)) => targets.push(target),
                     None => direct_groups.push((signature, vec![target])),
                 }

@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use stm32wb_catalog::{Completion, Field, FieldType, Layout, Structs};
+use stm32wb_catalog::{Completion, Field, FieldType, Layout, Scalar, Structs};
 
 use crate::c::{self, CRecord, CType};
 
@@ -57,6 +57,35 @@ pub fn event(name: &str, records: &BTreeMap<String, CRecord>) -> (Layout, Struct
     };
     let structs = referenced([Some(&payload)], &structs);
     (payload, structs)
+}
+
+/// The declared scalar type of `member` in a command's `<name>_cpN` or
+/// `<name>_rp0` structures, or an event's `<name>_rp0` structure, even when
+/// the layout as a whole is unresolved.
+pub fn member_scalar(
+    name: &str,
+    records: &BTreeMap<String, CRecord>,
+    is_event: bool,
+    returned: bool,
+    member: &str,
+) -> Option<Scalar> {
+    let find = |record: &CRecord| {
+        record.fields.iter().find_map(|field| match &field.ty {
+            CType::Scalar(scalar) if field.name == member => Some(*scalar),
+            _ => None,
+        })
+    };
+    if is_event || returned {
+        return records.get(&format!("{name}_rp0")).and_then(find);
+    }
+    let mut part = 0;
+    while let Some(record) = records.get(&format!("{name}_cp{part}")) {
+        if let Some(scalar) = find(record) {
+            return Some(scalar);
+        }
+        part += 1;
+    }
+    None
 }
 
 /// The structures resolved layouts reference, without those a layout left
