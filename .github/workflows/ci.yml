@@ -41,35 +41,20 @@ jobs:
 
   targets:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@v2
-      - name: Test every distinct release and stack profile
-        run: |
-          targets="$(cargo run -q -p stm32wb-catalog-extract -- targets)
-          $(cargo run -q -p stm32wb-catalog-extract -- targets --platform stm32wba)"
-          for features in $targets; do
-            echo "::group::$features"
-            cargo test --lib --no-default-features --features "$features"
-            echo "::endgroup::"
-          done
-      - name: Test SHCI-only STM32WB builds (no BLE stack profile)
-        run: |
-          for features in fw_1_15_0 fw_1_17_3 fw_1_24_0 fw_1_25_0; do
-            echo "::group::$features"
-            cargo test --lib --no-default-features --features "$features"
-            echo "::endgroup::"
-          done
-      - name: Test the direct calls of every distinct STM32WBA release and stack profile
-        run: |
-          for features in $(cargo run -q -p stm32wb-catalog-extract -- targets --platform stm32wba); do
-            echo "::group::$features,direct"
-            cargo test --lib --test direct --no-default-features --features "$features,direct"
-            echo "::endgroup::"
-          done
+        with:
+          shared-key: targets
+          save-if: ${{ matrix.shard == 0 }}
+      - name: Test every distinct target (shard ${{ matrix.shard }})
+        run: .github/scripts/test-targets.sh ${{ matrix.shard }} 6
 
   example:
     runs-on: ubuntu-latest
