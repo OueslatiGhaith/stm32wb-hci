@@ -627,7 +627,10 @@ uint8_t Twice(uint8_t *p_first, uint8_t *p_second) {
 }
 uint32_t LocalInformation(void) { return 0; }
 "#;
-    let commands = with_fixture(source, |unit| shci::commands(unit, &c::records(unit))).unwrap();
+    let commands = with_fixture(source, |unit| {
+        shci::commands(unit, &c::records(unit), &shci::HeaderDomains::new())
+    })
+    .unwrap();
     let by_name = commands
         .iter()
         .map(|command| (command.name.as_str(), command))
@@ -671,6 +674,136 @@ uint32_t LocalInformation(void) { return 0; }
         by_name["Twice"].returns.as_ref().unwrap(),
         Layout::Unresolved(reason) if reason.contains("payload[1] is stored more than once")
     ));
+}
+
+#[test]
+fn shci_header_domains_reads_defines_anonymous_enums_and_comments() {
+    let source = r#"
+#include <stdint.h>
+
+typedef struct __attribute__((packed)) {
+  /**
+   * ExtendedPacketLengthEnable
+   *    - Disable: 0
+   *    - Enable: 1
+   */
+  uint8_t ExtendedPacketLengthEnable;
+  /**
+   * CentralSca
+   * Possible values:
+   *    - 251 ppm to 500 ppm: 0
+   *    - 0 ppm to 20 ppm: 7
+   */
+  uint8_t CentralSca;
+  /**
+   * ViterbiEnable
+   *    - 0: Enable
+   *    - 1: Disable
+   */
+  uint8_t ViterbiEnable;
+  uint8_t Options;
+  uint8_t Options_extension;
+  uint8_t LsSource;
+  uint8_t rx_model_config;
+  uint8_t ble_core_version;
+} SHCI_C2_Ble_Init_Cmd_Param_t;
+
+#define SHCI_C2_BLE_INIT_OPTIONS_LL_ONLY      (1<<0)
+#define SHCI_C2_BLE_INIT_OPTIONS_LL_HOST      (0<<0)
+#define SHCI_C2_BLE_INIT_OPTIONS_EXT_ADV      (1<<3)
+/**
+ * Options extension
+ */
+#define SHCI_C2_BLE_INIT_OPTIONS_APPEARANCE_WRITABLE (1<<0)
+#define SHCI_C2_BLE_INIT_OPTIONS_APPEARANCE_READONLY (0<<0)
+#define SHCI_C2_BLE_INIT_RX_MODEL_AGC_RSSI_LEGACY    (0<<0)
+#define SHCI_C2_BLE_INIT_RX_MODEL_AGC_RSSI_BLOCKER   (1<<0)
+#define SHCI_C2_BLE_INIT_BLE_CORE_5_2                11
+#define SHCI_C2_BLE_INIT_BLE_CORE_5_4                13
+#define SHCI_C2_BLE_INIT_CFG_BLE_LS_NOCALIB          (0<<0)
+#define SHCI_C2_BLE_INIT_CFG_BLE_LS_CALIB            (1<<0)
+
+enum { EXT_PA_ENABLED_LOW, EXT_PA_ENABLED_HIGH };
+enum { EXT_PA_DISABLED, EXT_PA_ENABLED };
+
+#define SHCI_C2_CONFIG_CONFIG1_BIT0_BLE_NVM_DATA_TO_SRAM (1<<0)
+#define SHCI_C2_CONFIG_EVTMASK1_BIT0_ERROR_NOTIF_ENABLE  (1<<0)
+
+/**
+ * @param Ip: BLE
+ * @param FlagRadioLowPowerOn: True or false
+ */
+uint8_t SHCI_C2_RADIO_AllowLowPower(uint8_t Ip, uint8_t FlagRadioLowPowerOn);
+"#;
+    let domains = with_fixture(source, |unit| shci::header_domains(unit, source)).unwrap();
+    let fmt = |cmd: &str, member: &str| {
+        domains[&(cmd.to_owned(), member.to_owned())]
+            .items
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        fmt("SHCI_C2_BLE_Init", "Options"),
+        [
+            "0x01: SHCI_C2_BLE_INIT_OPTIONS_LL_ONLY",
+            "0x08: SHCI_C2_BLE_INIT_OPTIONS_EXT_ADV",
+        ]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_BLE_Init", "Options_extension"),
+        ["0x01: SHCI_C2_BLE_INIT_OPTIONS_APPEARANCE_WRITABLE"]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_BLE_Init", "LsSource"),
+        ["0x01: SHCI_C2_BLE_INIT_CFG_BLE_LS_CALIB"]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_BLE_Init", "rx_model_config"),
+        [
+            "0x00: SHCI_C2_BLE_INIT_RX_MODEL_AGC_RSSI_LEGACY",
+            "0x01: SHCI_C2_BLE_INIT_RX_MODEL_AGC_RSSI_BLOCKER",
+        ]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_BLE_Init", "ble_core_version"),
+        [
+            "11: SHCI_C2_BLE_INIT_BLE_CORE_5_2",
+            "13: SHCI_C2_BLE_INIT_BLE_CORE_5_4",
+        ]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_BLE_Init", "CentralSca"),
+        ["0: 251 ppm to 500 ppm", "7: 0 ppm to 20 ppm"]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_BLE_Init", "ExtendedPacketLengthEnable"),
+        ["0: Disable", "1: Enable"]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_BLE_Init", "ViterbiEnable"),
+        ["0: Enable", "1: Disable"]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_ExtpaConfig", "gpio_polarity"),
+        ["0x00: EXT_PA_ENABLED_LOW", "0x01: EXT_PA_ENABLED_HIGH"]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_ExtpaConfig", "gpio_status"),
+        ["0x00: EXT_PA_DISABLED", "0x01: EXT_PA_ENABLED"]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_Config", "Config1"),
+        ["0x01: SHCI_C2_CONFIG_CONFIG1_BIT0_BLE_NVM_DATA_TO_SRAM"]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_Config", "EvtMask1"),
+        ["0x01: SHCI_C2_CONFIG_EVTMASK1_BIT0_ERROR_NOTIF_ENABLE"]
+    );
+    assert_eq!(
+        fmt("SHCI_C2_RADIO_AllowLowPower", "FlagRadioLowPowerOn"),
+        ["0: false", "1: true"]
+    );
 }
 
 /// The generated headers document a parameter addressing an ATT bearer with
