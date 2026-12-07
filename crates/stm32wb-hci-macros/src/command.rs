@@ -60,7 +60,7 @@ fn expand_on(
         tokens.extend(expanded);
     }
     let c_name = input.c_name.to_string();
-    if channel != Channel::System {
+    if channel != Channel::System && crate::direct_enabled() {
         tokens.extend(crate::direct::expand_implemented_in(
             bundled,
             &c_name,
@@ -260,7 +260,7 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
             },
         )?
     };
-    let direct_impl = (channel != Channel::System)
+    let direct_impl = (channel != Channel::System && crate::direct_enabled())
         .then(|| {
             crate::direct::expand_declared(
                 c_name,

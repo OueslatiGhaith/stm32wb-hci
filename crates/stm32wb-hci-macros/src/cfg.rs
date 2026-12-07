@@ -11,12 +11,11 @@ use stm32wb_catalog::{Catalog, CommandScope, Platform, Profile, ReleaseRange, Ve
 pub fn command_available(c_name: &syn::Ident, platforms: &[Platform]) -> syn::Result<TokenStream> {
     let error = |message: String| syn::Error::new(c_name.span(), message);
     let name = c_name.to_string();
-    let mut predicates = Vec::new();
-    for &platform in platforms {
+    let predicate_for = |platform: Platform| -> syn::Result<Option<TokenStream>> {
         let bundled = stm32wb_catalog::bundled(platform)
             .map_err(|failure| error(format!("the bundled catalog is invalid: {failure}")))?;
         let Some(command) = bundled.catalog.command_named(&name) else {
-            continue;
+            return Ok(None);
         };
         let segments = bundled
             .command_segments(&name)
@@ -26,12 +25,42 @@ pub fn command_available(c_name: &syn::Ident, platforms: &[Platform]) -> syn::Re
             .filter(|segment| segment.entry.excluded.is_none())
             .map(|segment| (segment.releases, segment.profiles))
             .collect();
-        if !active.is_empty() {
-            let predicate = if command.scope == CommandScope::System {
-                releases(&bundled.catalog, active.into_iter().map(|(r, _)| r))
-            } else {
-                targets(&bundled.catalog, active)
-            };
+        if active.is_empty() {
+            return Ok(None);
+        }
+        let predicate = if command.scope == CommandScope::System {
+            releases(&bundled.catalog, active.into_iter().map(|(r, _)| r))
+        } else {
+            targets(&bundled.catalog, active)
+        };
+        Ok(Some(predicate))
+    };
+
+    if let Some(active) = crate::active_platform() {
+        if !platforms.contains(&active) {
+            return Ok(quote!(any()));
+        }
+        if let Some(predicate) = predicate_for(active)? {
+            return Ok(predicate);
+        }
+        for &other in platforms.iter().filter(|&&platform| platform != active) {
+            if predicate_for(other)?.is_some() {
+                return Ok(quote!(any()));
+            }
+        }
+        return if let [platform] = platforms {
+            Err(error(format!(
+                "{c_name} exists in no {} release",
+                platform.package()
+            )))
+        } else {
+            Err(error(format!("{c_name} exists in no release")))
+        };
+    }
+
+    let mut predicates = Vec::new();
+    for &platform in platforms {
+        if let Some(predicate) = predicate_for(platform)? {
             predicates.push(predicate);
         }
     }

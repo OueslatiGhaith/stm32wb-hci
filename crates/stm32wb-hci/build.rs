@@ -21,8 +21,21 @@ fn main() {
     // Emit active cfgs only when a single release is selected across both
     // platforms; otherwise leave `check_target!()` to report the invalid set.
     let (active_wb, active_wba) = match (selected_wb.as_slice(), selected_wba.as_slice()) {
-        (&[release], &[]) => (Some(release), None),
-        (&[], &[release]) => (None, Some(release)),
+        (&[release], &[]) => {
+            println!("cargo::rustc-env=STM32WB_HCI_PLATFORM=stm32wb");
+            println!("cargo::rustc-env=STM32WB_HCI_DIRECT=0");
+            (Some(release), None)
+        }
+        (&[], &[release]) => {
+            println!("cargo::rustc-env=STM32WB_HCI_PLATFORM=stm32wba");
+            let direct = if env::var_os("CARGO_FEATURE_DIRECT").is_some() {
+                "1"
+            } else {
+                "0"
+            };
+            println!("cargo::rustc-env=STM32WB_HCI_DIRECT={direct}");
+            (None, Some(release))
+        }
         _ => (None, None),
     };
 

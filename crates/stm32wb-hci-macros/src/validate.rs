@@ -22,78 +22,86 @@ pub(crate) fn width_assertions<'a>(
     owner: &'a Ident,
     slots: &'a [Slot<'a>],
 ) -> impl Iterator<Item = TokenStream> + 'a {
-    slots.iter().filter_map(move |slot| match slot {
-        Slot::Fixed {
-            field,
-            member,
-            width,
-            structure,
-        } => {
-            let ty = &field.ty;
-            let width = usize::from(*width);
-            let message = format!(
-                "{owner}.{}: the catalog encodes {} in {width} bytes",
-                field.name, member.name
-            );
-            let identity =
-                structure.map(|(ty, c_name)| struct_identity(cfg, owner, field, ty, c_name));
-            Some(quote_spanned! {ty.span()=>
-                #cfg
-                const _: () = ::core::assert!(
-                    <#ty as ::stm32wb_hci::wire::HciWireType>::WIDTH == #width,
-                    #message
+    let stmts = slots
+        .iter()
+        .filter_map(|slot| match slot {
+            Slot::Fixed {
+                field,
+                member,
+                width,
+                structure,
+            } => {
+                let ty = &field.ty;
+                let width = usize::from(*width);
+                let message = format!(
+                    "{owner}.{}: the catalog encodes {} in {width} bytes",
+                    field.name, member.name
                 );
-                #identity
-            })
-        }
-        Slot::Optional {
-            field,
-            member,
-            value,
-            width,
-        } => {
-            let width = usize::from(*width);
-            let message = format!(
-                "{owner}.{}: the catalog encodes {} in {width} bytes",
-                field.name, member.name
-            );
-            Some(quote_spanned! {value.span()=>
-                #cfg
-                const _: () = ::core::assert!(
-                    <#value as ::stm32wb_hci::wire::HciWireType>::WIDTH == #width,
-                    #message
+                let identity =
+                    structure.map(|(ty, c_name)| struct_identity(owner, field, ty, c_name));
+                Some(quote_spanned! {ty.span()=>
+                    ::core::assert!(
+                        <#ty as ::stm32wb_hci::wire::HciWireType>::WIDTH == #width,
+                        #message
+                    );
+                    #identity
+                })
+            }
+            Slot::Optional {
+                field,
+                member,
+                value,
+                width,
+            } => {
+                let width = usize::from(*width);
+                let message = format!(
+                    "{owner}.{}: the catalog encodes {} in {width} bytes",
+                    field.name, member.name
                 );
-            })
-        }
-        Slot::Elements {
-            field,
-            element: ElementType::Typed { ty, c_name, width },
-            ..
-        } => {
-            let width = usize::from(*width);
-            let message = format!(
-                "{owner}.{}: the catalog encodes each {} in {width} bytes",
-                field.name,
-                c_name.unwrap_or("element"),
-            );
-            let identity = c_name.map(|c_name| struct_identity(cfg, owner, field, ty, c_name));
-            Some(quote_spanned! {ty.span()=>
-                #cfg
-                const _: () = ::core::assert!(
-                    <#ty as ::stm32wb_hci::wire::HciWireType>::WIDTH == #width,
-                    #message
+                Some(quote_spanned! {value.span()=>
+                    ::core::assert!(
+                        <#value as ::stm32wb_hci::wire::HciWireType>::WIDTH == #width,
+                        #message
+                    );
+                })
+            }
+            Slot::Elements {
+                field,
+                element: ElementType::Typed { ty, c_name, width },
+                ..
+            } => {
+                let width = usize::from(*width);
+                let message = format!(
+                    "{owner}.{}: the catalog encodes each {} in {width} bytes",
+                    field.name,
+                    c_name.unwrap_or("element"),
                 );
-                #identity
-            })
-        }
-        Slot::Union {
-            field,
-            member,
-            variants,
-            selector,
-        } => Some(union_assertion(cfg, owner, field, member, variants, selector)),
-        _ => None,
-    })
+                let identity = c_name.map(|c_name| struct_identity(owner, field, ty, c_name));
+                Some(quote_spanned! {ty.span()=>
+                    ::core::assert!(
+                        <#ty as ::stm32wb_hci::wire::HciWireType>::WIDTH == #width,
+                        #message
+                    );
+                    #identity
+                })
+            }
+            Slot::Union {
+                field,
+                member,
+                variants,
+                selector,
+            } => Some(union_assertion(owner, field, member, variants, selector)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    (!stmts.is_empty())
+        .then(|| {
+            quote! {
+                #cfg
+                const _: () = { #(#stmts)* };
+            }
+        })
+        .into_iter()
 }
 
 /// Assert that every union slot also matches each distinct compatible variant
@@ -105,32 +113,42 @@ pub(crate) fn extra_union_assertions<'a>(
     members: &'a [Field],
     extra: &'a [(usize, Vec<&'a [stm32wb_catalog::UnionVariant]>)],
 ) -> impl Iterator<Item = TokenStream> + 'a {
-    slots.iter().flat_map(move |slot| {
-        let Slot::Union {
-            field,
-            member,
-            variants,
-            selector,
-        } = slot
-        else {
-            return Vec::new();
-        };
-        let position = members
-            .iter()
-            .position(|other| std::ptr::eq(other, *member))
-            .expect("union slot refers to a catalog member");
-        let Some((_, seen)) = extra.iter().find(|(pos, _)| *pos == position) else {
-            return Vec::new();
-        };
-        seen.iter()
-            .filter(|other| **other != *variants)
-            .map(|other| union_assertion(cfg, owner, field, member, other, selector))
-            .collect()
-    })
+    let stmts = slots
+        .iter()
+        .flat_map(|slot| {
+            let Slot::Union {
+                field,
+                member,
+                variants,
+                selector,
+            } = slot
+            else {
+                return Vec::new();
+            };
+            let position = members
+                .iter()
+                .position(|other| std::ptr::eq(other, *member))
+                .expect("union slot refers to a catalog member");
+            let Some((_, seen)) = extra.iter().find(|(pos, _)| *pos == position) else {
+                return Vec::new();
+            };
+            seen.iter()
+                .filter(|other| **other != *variants)
+                .map(|other| union_assertion(owner, field, member, other, selector))
+                .collect()
+        })
+        .collect::<Vec<_>>();
+    (!stmts.is_empty())
+        .then(|| {
+            quote! {
+                #cfg
+                const _: () = { #(#stmts)* };
+            }
+        })
+        .into_iter()
 }
 
 fn union_assertion(
-    cfg: &Option<TokenStream>,
     owner: &Ident,
     field: &crate::parse::InputField,
     member: &Field,
@@ -164,8 +182,7 @@ fn union_assertion(
     .replace('{', "{{")
     .replace('}', "}}");
     quote_spanned! {ty.span()=>
-        #cfg
-        const _: () = ::core::assert!(
+        ::core::assert!(
             ::stm32wb_hci::wire::union_matches::<#ty>(
                 &[#(#explicit),*],
                 #default,
@@ -177,21 +194,14 @@ fn union_assertion(
 }
 
 /// Assert at compile time that `ty` stands for the C structure `c_name`.
-fn struct_identity(
-    cfg: &Option<TokenStream>,
-    owner: &Ident,
-    field: &InputField,
-    ty: &Type,
-    c_name: &str,
-) -> TokenStream {
+fn struct_identity(owner: &Ident, field: &InputField, ty: &Type, c_name: &str) -> TokenStream {
     let message = format!(
         "{owner}.{}: the catalog member is a {c_name}; declare it with the type standing for \
          {c_name}",
         field.name
     );
     quote_spanned! {ty.span()=>
-        #cfg
-        const _: () = ::core::assert!(
+        ::core::assert!(
             ::stm32wb_hci::wire::stands_for::<#ty>(#c_name),
             #message
         );
@@ -269,6 +279,7 @@ pub(crate) fn bearer_assertions(
             .cfg
             .as_ref()
             .map(|predicate| quote!(#[cfg(#predicate)]));
+        let mut stmts = Vec::new();
         for slot in slots {
             let Slot::Fixed { field, member, .. } = slot else {
                 continue;
@@ -299,12 +310,17 @@ pub(crate) fn bearer_assertions(
                 )
             };
             let ty = &field.ty;
-            assertions.push(quote_spanned! {ty.span()=>
-                #cfg
-                const _: () = ::core::assert!(
+            stmts.push(quote_spanned! {ty.span()=>
+                ::core::assert!(
                     <#ty as ::stm32wb_hci::wire::HciWireType>::LAST_ENHANCED_BEARER == #last,
                     #message
                 );
+            });
+        }
+        if !stmts.is_empty() {
+            assertions.push(quote! {
+                #cfg
+                const _: () = { #(#stmts)* };
             });
         }
     }
@@ -530,6 +546,7 @@ pub(crate) fn value_assertions(
     decoded: bool,
 ) -> Vec<TokenStream> {
     let mut assertions = Vec::new();
+    let mut checked_slots = Vec::new();
     for slot in slots {
         let (field, member, ty) = match slot {
             Slot::Fixed { field, member, .. } => (*field, *member, &field.ty),
@@ -577,11 +594,12 @@ pub(crate) fn value_assertions(
                 assertions.push(quote_spanned! {omission.span=> ::core::compile_error!(#message);});
             }
         }
-        for group in groups {
-            let cfg = group
-                .cfg
-                .as_ref()
-                .map(|predicate| quote!(#[cfg(#predicate)]));
+        checked_slots.push((field, member, ty, position));
+    }
+
+    for group in groups {
+        let mut stmts = Vec::new();
+        for &(field, member, ty, position) in &checked_slots {
             if decoded {
                 let message = format!(
                     "{owner}.{}: {} may hold values the catalog does not document for {} on {}; declare it as `OrUnknown<T>`, which keeps them, or as an integer",
@@ -590,9 +608,8 @@ pub(crate) fn value_assertions(
                     member.name,
                     group.releases
                 );
-                assertions.push(quote_spanned! {ty.span()=>
-                    #cfg
-                    const _: () = ::core::assert!(
+                stmts.push(quote_spanned! {ty.span()=>
+                    ::core::assert!(
                         ::stm32wb_hci::wire::decodes_any::<#ty>(),
                         #message
                     );
@@ -620,9 +637,8 @@ pub(crate) fn value_assertions(
                     "{owner}.{}: the catalog documents {listed} for {} on {}; each length the declared type gives must be one of them",
                     field.name, member.name, group.releases
                 );
-                assertions.push(quote_spanned! {ty.span()=>
-                    #cfg
-                    const _: () = ::core::assert!(
+                stmts.push(quote_spanned! {ty.span()=>
+                    ::core::assert!(
                         ::stm32wb_hci::wire::lengths_documented::<#ty>(&[#(#pairs),*]),
                         #message
                     );
@@ -645,16 +661,15 @@ pub(crate) fn value_assertions(
                         ),
                     ),
                 };
-                assertions.push(quote_spanned! {ty.span()=>
-                    #cfg
-                    const _: () = ::core::assert!(
+                stmts.push(quote_spanned! {ty.span()=>
+                    ::core::assert!(
                         ::stm32wb_hci::wire::unit_documented::<#ty>(#documented),
                         #message
                     );
                 });
             }
             if !decoded {
-                assertions.extend(reverse_assertion(owner, field, member, ty, group, position));
+                stmts.extend(reverse_assertion(owner, field, member, ty, group, position));
             }
             let (check, message) = match &group.documents[position] {
                 Documented::Values(ranges, _, _) => {
@@ -709,12 +724,21 @@ pub(crate) fn value_assertions(
                 ),
             };
             let message = message.replace('{', "{{").replace('}', "}}");
-            assertions.push(quote_spanned! {ty.span()=>
-                #cfg
-                const _: () = ::core::assert!(
+            stmts.push(quote_spanned! {ty.span()=>
+                ::core::assert!(
                     #check,
                     #message
                 );
+            });
+        }
+        if !stmts.is_empty() {
+            let cfg = group
+                .cfg
+                .as_ref()
+                .map(|predicate| quote!(#[cfg(#predicate)]));
+            assertions.push(quote! {
+                #cfg
+                const _: () = { #(#stmts)* };
             });
         }
     }
@@ -733,10 +757,6 @@ fn reverse_assertion(
     group: &DocumentedGroup,
     position: usize,
 ) -> Option<TokenStream> {
-    let cfg = group
-        .cfg
-        .as_ref()
-        .map(|predicate| quote!(#[cfg(#predicate)]));
     let omitted = field.omitted.iter().map(|omission| omission.value);
     let (check, listed) = match &group.documents[position] {
         Documented::Values(ranges, _, _) => {
@@ -780,8 +800,7 @@ fn reverse_assertion(
     .replace('{', "{{")
     .replace('}', "}}");
     Some(quote_spanned! {ty.span()=>
-        #cfg
-        const _: () = ::core::assert!(#check, #message);
+        ::core::assert!(#check, #message);
     })
 }
 
