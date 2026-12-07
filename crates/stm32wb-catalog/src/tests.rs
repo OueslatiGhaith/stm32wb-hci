@@ -236,6 +236,7 @@ fn snapshot(version: &str, commands: Vec<SnapshotCommand>) -> Snapshot {
             domains: Vec::new(),
         }],
         statuses: Vec::new(),
+        shci_statuses: Vec::new(),
         struct_domains: Vec::new(),
     }
 }
@@ -1494,6 +1495,7 @@ fn direct_signatures_round_trip_validate_and_split_segments() {
                 )],
                 events: Vec::new(),
                 statuses: Vec::new(),
+                shci_statuses: Vec::new(),
                 struct_domains: Vec::new(),
             },
             Snapshot {
@@ -1506,6 +1508,7 @@ fn direct_signatures_round_trip_validate_and_split_segments() {
                 )],
                 events: Vec::new(),
                 statuses: Vec::new(),
+                shci_statuses: Vec::new(),
                 struct_domains: Vec::new(),
             },
         ],

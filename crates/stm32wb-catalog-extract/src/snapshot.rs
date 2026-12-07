@@ -271,6 +271,7 @@ pub fn extract(
     )?;
     let records = c::records(&unit);
     document_fields(&records, "shci.h")?;
+    let shci_statuses = shci::statuses(&unit).with_context(|| format!("{} shci.h", tag.tag))?;
     extracted_events
         .extend(shci::extract(&unit, &records).with_context(|| format!("{} shci.h", tag.tag))?);
 
@@ -444,6 +445,7 @@ pub fn extract(
         commands,
         events,
         statuses: statuses::extract(&wpan, &format!("{ble_core}/ble_defs.h"))?,
+        shci_statuses,
         struct_domains,
     };
     if snapshot.binaries.is_empty() {

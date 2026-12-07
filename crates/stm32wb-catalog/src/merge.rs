@@ -20,6 +20,8 @@ pub struct Snapshot {
     pub events: Vec<SnapshotEvent>,
     /// The `BLE_STATUS_*` codes, by name.
     pub statuses: Vec<(String, u8)>,
+    /// The `SHCI_CmdStatus_t` codes, by name, on STM32WB.
+    pub shci_statuses: Vec<(String, u8)>,
     /// Documented values of structure fields, by structure and field.
     pub struct_domains: Vec<(String, String, Domain)>,
 }
@@ -74,6 +76,7 @@ pub fn merge_snapshots(platform: Platform, mut snapshots: Vec<Snapshot>) -> Resu
         BTreeMap::new();
     let mut events: BTreeMap<(EventScope, u16), Vec<(usize, SnapshotEvent)>> = BTreeMap::new();
     let mut statuses: BTreeMap<(u8, String), Vec<(usize, ())>> = BTreeMap::new();
+    let mut shci_statuses: BTreeMap<(u8, String), Vec<(usize, ())>> = BTreeMap::new();
     let mut struct_domains: BTreeMap<(String, String), Vec<(usize, Domain)>> = BTreeMap::new();
 
     for (index, snapshot) in snapshots.iter().enumerate() {
@@ -102,6 +105,12 @@ pub fn merge_snapshots(platform: Platform, mut snapshots: Vec<Snapshot>) -> Resu
         }
         for (name, value) in &snapshot.statuses {
             statuses
+                .entry((*value, name.clone()))
+                .or_default()
+                .push((index, ()));
+        }
+        for (name, value) in &snapshot.shci_statuses {
+            shci_statuses
                 .entry((*value, name.clone()))
                 .or_default()
                 .push((index, ()));
@@ -241,6 +250,18 @@ pub fn merge_snapshots(platform: Platform, mut snapshots: Vec<Snapshot>) -> Resu
             })
             .collect(),
         statuses: statuses
+            .into_iter()
+            .flat_map(|((value, name), entries)| {
+                runs(&entries, &versions)
+                    .into_iter()
+                    .map(move |(releases, ())| StatusCode {
+                        releases,
+                        name: name.clone(),
+                        value,
+                    })
+            })
+            .collect(),
+        shci_statuses: shci_statuses
             .into_iter()
             .flat_map(|((value, name), entries)| {
                 runs(&entries, &versions)

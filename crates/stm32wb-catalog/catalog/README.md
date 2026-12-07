@@ -104,6 +104,8 @@ whatever each wrapper passes to `shci_send`, and the returns are the bytes of
 the Command Complete payload it reads. A pointer in a system parameter
 structure is an address the wireless CPU reads, recorded as a `u32`: the
 wrappers are compiled for the Cortex-M4, whose AAPCS32 pointers are 4 bytes.
+C `enum` types used by SHCI command parameters, output parameters, and event
+payload fields are recorded under `domains`.
 
 ## Status codes
 
@@ -117,6 +119,9 @@ releases = "1.15.0..=1.24.0"
 name = "BLE_STATUS_FAILED"
 value = "0x91"
 ```
+
+On STM32WB, `shci_statuses` lists the SHCI command status codes from
+`SHCI_CmdStatus_t` in `shci.h` in the same format.
 
 ## STM32WBA
 

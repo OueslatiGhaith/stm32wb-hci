@@ -79,6 +79,10 @@ pub struct Catalog {
     /// by release.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub statuses: Vec<StatusCode>,
+    /// The status codes ST's system (SHCI) channel returns (`SHCI_CmdStatus_t`
+    /// in `shci.h`), by release, on STM32WB.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shci_statuses: Vec<StatusCode>,
 }
 
 /// A status code the BLE stack defines, `BLE_STATUS_*` in `ble_defs.h`, over
@@ -452,6 +456,17 @@ impl Catalog {
         statuses
     }
 
+    /// The SHCI command status codes `release` defines, by value.
+    pub fn shci_statuses_at(&self, release: Version) -> Vec<&StatusCode> {
+        let mut statuses = self
+            .shci_statuses
+            .iter()
+            .filter(|status| status.releases.contains(release))
+            .collect::<Vec<_>>();
+        statuses.sort_by_key(|status| status.value);
+        statuses
+    }
+
     /// Find a command by any name it has carried.
     pub fn command_named(&self, name: &str) -> Option<&Command> {
         self.commands
@@ -783,22 +798,35 @@ impl Catalog {
                     .map_err(|error| error.context(label()))?;
             }
         }
-        for status in &self.statuses {
-            check_range(status.releases, &|| format!("status {}", status.name))?;
-        }
-        for release in &versions {
-            let statuses = self.statuses_at(*release);
-            let mut names = BTreeSet::new();
-            for (index, status) in statuses.iter().enumerate() {
-                if !names.insert(&status.name)
-                    || statuses[index + 1..]
-                        .iter()
-                        .any(|other| other.value == status.value)
-                {
-                    return Err(Error::invalid(format!(
-                        "{release}: status {} (0x{:02X}) is defined twice",
-                        status.name, status.value
-                    )));
+        for (kind, entries, at) in [
+            (
+                "status",
+                &self.statuses,
+                Self::statuses_at as fn(&Self, Version) -> Vec<&StatusCode>,
+            ),
+            (
+                "SHCI status",
+                &self.shci_statuses,
+                Self::shci_statuses_at as fn(&Self, Version) -> Vec<&StatusCode>,
+            ),
+        ] {
+            for status in entries {
+                check_range(status.releases, &|| format!("{kind} {}", status.name))?;
+            }
+            for release in &versions {
+                let statuses = at(self, *release);
+                let mut names = BTreeSet::new();
+                for (index, status) in statuses.iter().enumerate() {
+                    if !names.insert(&status.name)
+                        || statuses[index + 1..]
+                            .iter()
+                            .any(|other| other.value == status.value)
+                    {
+                        return Err(Error::invalid(format!(
+                            "{release}: {kind} {} (0x{:02X}) is defined twice",
+                            status.name, status.value
+                        )));
+                    }
                 }
             }
         }

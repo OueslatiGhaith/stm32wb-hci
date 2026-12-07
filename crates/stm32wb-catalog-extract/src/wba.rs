@@ -352,6 +352,7 @@ pub fn extract(
         commands,
         events,
         statuses: statuses::extract(&wpan, &format!("{include}/ble_defs.h"))?,
+        shci_statuses: Vec::new(),
         struct_domains,
     };
     Ok((snapshot, report))
