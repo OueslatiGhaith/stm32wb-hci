@@ -10,6 +10,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_RELEASE_DEBUG: 0
+  CARGO_PROFILE_DEV_BUILD_OVERRIDE_OPT_LEVEL: 3
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,6 +25,7 @@ jobs:
         with:
           toolchain: stable
           target: thumbv7em-none-eabihf
+      - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --target=thumbv7em-none-eabihf
       - run: cargo build --features=defmt --release --target=thumbv7em-none-eabihf
 
@@ -29,6 +36,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
+      - uses: Swatinem/rust-cache@v2
       - run: cargo test --verbose -p stm32wb-hci -p stm32wb-hci-macros
 
   targets:
@@ -38,6 +46,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
+      - uses: Swatinem/rust-cache@v2
       - name: Test every distinct release and stack profile
         run: |
           targets="$(cargo run -q -p stm32wb-catalog-extract -- targets)
@@ -69,6 +78,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           target: thumbv7em-none-eabi
+      - uses: Swatinem/rust-cache@v2
       - run: cargo check -p stm32wb55-embassy --target thumbv7em-none-eabi
 
   catalog:
@@ -78,6 +88,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
+      - uses: Swatinem/rust-cache@v2
       - name: Install libclang
         run: sudo apt-get update && sudo apt-get install --yes libclang-dev
       - run: cargo test -p stm32wb-catalog -p stm32wb-catalog-extract
@@ -93,6 +104,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
+      - uses: Swatinem/rust-cache@v2
       - name: Install libclang
         run: sudo apt-get update && sudo apt-get install --yes libclang-dev
       - name: Fetch STM32CubeWB tags without a worktree
