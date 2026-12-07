@@ -81,21 +81,22 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
     let c_name = &input.c_name;
     let name = &input.params.name;
 
-    let returned = match (facts.completion, &input.returns) {
+    let (has_status, return_offset, returned) = match (facts.completion, &input.returns) {
         (Completion::CommandStatus, Some(returns)) => {
             return Err(syn::Error::new(
                 returns.name.span(),
                 format!("{c_name} completes with Command Status, which has no return parameters"),
             ));
         }
-        (Completion::CommandStatus, None) => None,
+        (Completion::CommandStatus, None) => (true, 1, None),
         (Completion::CommandComplete, returns) => {
-            let after_status = match facts.returns {
+            let (has_status, return_offset, return_members) = match facts.returns {
                 [status, rest @ ..]
                     if status.name == "Status" && status.ty == FieldType::Scalar(Scalar::U8) =>
                 {
-                    rest
+                    (true, 1, rest)
                 }
+                members if channel == Channel::System && !members.is_empty() => (false, 0, members),
                 _ => {
                     return Err(syn::Error::new(
                         c_name.span(),
@@ -103,7 +104,7 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
                     ));
                 }
             };
-            match (after_status, returns) {
+            let planned = match (return_members, returns) {
                 ([], None) => None,
                 ([], Some(returns)) => {
                     return Err(syn::Error::new(
@@ -119,7 +120,7 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
                         name.span(),
                         format!(
                             "{c_name} returns {}; declare them with `-> {name}Return {{ ... }}`",
-                            after_status
+                            return_members
                                 .iter()
                                 .map(|member| snake_case(&member.name))
                                 .collect::<Vec<_>>()
@@ -133,12 +134,13 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
                         c_name,
                         returns,
                         members,
-                        &command.return_names[1..],
+                        &command.return_names[return_offset..],
                         facts.return_structs,
                         Side::Returns,
                     )?,
                 )),
-            }
+            };
+            (has_status, return_offset, planned)
         }
     };
     let params = plan(
@@ -205,15 +207,22 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
                 .chain(value_assertions(
                     &returns.name,
                     slots,
-                    &facts.returns[1..],
+                    &facts.returns[return_offset..],
                     &command.return_documented,
                     Side::Returns,
                     true,
                 ))
         }));
-    let return_struct = returned
-        .iter()
-        .map(|(returns, slots)| return_struct(name, returns, slots, &cfg));
+    let return_struct = returned.iter().map(|(returns, slots)| {
+        return_struct(
+            name,
+            returns,
+            slots,
+            &cfg,
+            has_status,
+            channel != Channel::System,
+        )
+    });
     let attrs = &input.attrs;
     let declaration = if channel == Channel::System {
         let return_type = match &returned {
@@ -230,6 +239,7 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
             Declares::System {
                 opcode: facts.opcode,
                 return_type,
+                has_status,
             },
         )?
     } else if input.params.fields.is_empty() {
@@ -421,7 +431,15 @@ impl<'a> Command<'a> {
                 .map(|field| field.exists_in(platform, releases))
                 .collect::<Vec<_>>();
             let bearers = bearer_positions(params, &active.definition.bearers);
-            let after_status = returns.get(1..).unwrap_or_default();
+            let has_status = matches!(
+                returns.first(),
+                Some(status) if status.name == "Status" && status.ty == FieldType::Scalar(Scalar::U8)
+            );
+            let return_fields = if has_status {
+                returns.get(1..).unwrap_or_default()
+            } else {
+                returns
+            };
             let documents = bundled
                 .catalog
                 .versions()
@@ -432,7 +450,7 @@ impl<'a> Command<'a> {
                             documents(params, profile, |member| {
                                 active.command.domain(member, false, release)
                             }),
-                            documents(after_status, profile, |member| {
+                            documents(return_fields, profile, |member| {
                                 active.command.domain(member, true, release)
                             }),
                         )
@@ -1288,18 +1306,26 @@ mod tests {
 
     #[test]
     fn system_commands_are_not_bt_hci_commands() {
-        let tokens =
-            expand_system("SHCI_C2_FUS_GetState => FusGetState {} -> FusState { error_code: u8 }")
-                .unwrap();
+        let tokens = expand_system(
+            "SHCI_C2_FUS_GetState => FusGetState {} -> FusState { state: u8, error_code: Option<u8> }",
+        )
+        .unwrap();
         assert!(tokens.contains("SystemCommand for FusGetState"), "{tokens}");
         assert!(tokens.contains("const OPCODE : u16 = 64594u16"), "{tokens}");
-        assert!(tokens.contains("type Return = FusState"), "{tokens}");
+        assert!(tokens.contains("type Response = FusState"), "{tokens}");
         assert!(
             tokens.matches("# [cfg (").count()
                 == tokens.matches("# [cfg (feature = \"_stm32wb\")]").count(),
             "system commands do not require a BLE stack profile: {tokens}"
         );
         assert!(!tokens.contains("cmd !"), "{tokens}");
+
+        // Status-returning system commands decode ShciStatus before return fields.
+        let tokens = expand_system("SHCI_C2_THREAD_Init => ThreadInit {}").unwrap();
+        assert!(
+            tokens.contains("type Response = :: core :: result :: Result < () , :: stm32wb_hci :: wire :: OrUnknown < :: stm32wb_hci :: shci :: ShciStatus >>"),
+            "{tokens}"
+        );
 
         // Release-limited system commands gate on releases alone, without any stack-*.
         let tokens =

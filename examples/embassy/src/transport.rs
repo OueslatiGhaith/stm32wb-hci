@@ -1,5 +1,5 @@
 use aligned::{A4, Aligned};
-use bt_hci::{FromHciBytes, WriteHci};
+use bt_hci::WriteHci;
 use bt_hci::transport::{PacketToController, WithIndicator};
 use core::{
     cell::RefCell,
@@ -128,8 +128,11 @@ impl<'a> Sys<'a> {
         }
     }
 
-    /// Send a system command, check its status, and decode its return parameters.
-    pub async fn command<C: SystemCommand>(&mut self, command: &C) -> Result<C::Return, SysError> {
+    /// Send any system command and decode its full Command Complete response.
+    pub async fn command_raw<C: SystemCommand>(
+        &mut self,
+        command: &C,
+    ) -> Result<C::Response, SysError> {
         let params = command.params();
         let mut payload = [0; 255];
         let len = params.size();
@@ -143,12 +146,20 @@ impl<'a> Sys<'a> {
         // System command responses are written back into SYS_CMD_BUF after channel clears.
         self.cmd.flush().await;
 
-        let (status, rest_len) =
-            unsafe { read_sys_cc_payload(SYS_CMD_BUF.as_ptr(), &mut payload) }?;
-        if status != ShciStatus::Success {
-            return Err(SysError::Status(status));
+        let rsp_len = unsafe { read_sys_cc_payload(SYS_CMD_BUF.as_ptr(), &mut payload) }?;
+        C::decode_response(&payload[..rsp_len]).map_err(|_| SysError::Decode)
+    }
+
+    /// Send a status-returning system command, check its status, and decode its return parameters.
+    pub async fn command<R, C>(&mut self, command: &C) -> Result<R, SysError>
+    where
+        C: SystemCommand<Response = Result<R, OrUnknown<ShciStatus>>>,
+    {
+        match self.command_raw(command).await? {
+            Ok(ret) => Ok(ret),
+            Err(OrUnknown::Known(status)) => Err(SysError::Status(status)),
+            Err(OrUnknown::Unknown(raw)) => Err(SysError::UnknownStatus(raw)),
         }
-        C::Return::from_hci_bytes_complete(&payload[..rest_len]).map_err(|_| SysError::Decode)
     }
 
     async fn write(&mut self, opcode: u16, payload: &[u8]) {
@@ -665,26 +676,25 @@ pub enum SysError {
 unsafe fn read_sys_cc_payload(
     cmd_buf: *const CmdPacket,
     out: &mut [u8; 255],
-) -> Result<(ShciStatus, usize), SysError> {
+) -> Result<usize, SysError> {
+    const CC_EVT_HEADER_LEN: usize = mem::offset_of!(CcEvt, payload);
+
     let p_cmd_serial = (cmd_buf as *const u8).add(mem::size_of::<LinkedListNode>());
     let p_evt_payload = p_cmd_serial.add(mem::size_of::<EvtStub>());
 
     compiler_fence(Ordering::Acquire);
     let stub = ptr::read_unaligned(p_cmd_serial as *const EvtStub);
     let payload_len = usize::from(stub.payload_len);
-    if payload_len < mem::size_of::<CcEvt>() {
+    if payload_len < CC_EVT_HEADER_LEN {
         return Err(SysError::Decode);
     }
-    let cc_evt = ptr::read_unaligned(p_evt_payload as *const CcEvt);
-    let raw_status = cc_evt.payload[0];
-    let status = ShciStatus::try_from(raw_status).map_err(|_| SysError::UnknownStatus(raw_status))?;
-    let rest_len = payload_len - mem::size_of::<CcEvt>();
+    let rsp_len = payload_len - CC_EVT_HEADER_LEN;
     ptr::copy_nonoverlapping(
-        p_evt_payload.add(mem::size_of::<CcEvt>()),
+        p_evt_payload.add(CC_EVT_HEADER_LEN),
         out.as_mut_ptr(),
-        rest_len,
+        rsp_len,
     );
-    Ok((status, rest_len))
+    Ok(rsp_len)
 }
 
 #[repr(u8)]

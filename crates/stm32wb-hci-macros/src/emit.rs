@@ -35,6 +35,8 @@ pub(crate) fn return_struct(
     returns: &Fields,
     slots: &[Slot<'_>],
     cfg: &Option<TokenStream>,
+    has_status: bool,
+    emit_read_hci: bool,
 ) -> TokenStream {
     let name = &returns.name;
     let (names, types) = names_and_types(returns);
@@ -81,106 +83,149 @@ pub(crate) fn return_struct(
                 };
             }
         }
-        Slot::Selector { .. } | Slot::Union { .. } | Slot::Optional { .. } => {
-            unreachable!("plan rejects unions and optional members in return parameters")
-        },
-    });
-    let max_lens = slots.iter().map(|slot| {
-        let len = match slot {
-            Slot::Fixed { width, .. } => usize::from(*width),
-            Slot::Count { scalar, .. } => usize::from(scalar.width()),
-            Slot::Elements {
-                capacity, element, ..
-            } => usize::from(*capacity) * usize::from(element.width()),
-            Slot::Selector { .. } | Slot::Union { .. } | Slot::Optional { .. } => {
-                unreachable!("plan rejects unions and optional members in return parameters")
-            }
-        };
-        quote!(#len)
-    });
-    let reads = |asynchronous: bool| {
-        let wait = asynchronous.then(|| quote!(.await));
-        let mut stmts = Vec::new();
-        let mut fixed_len: usize = 0;
-        let mut counts: Vec<(usize, usize, Ident, Ident)> = Vec::new();
-
-        // Coalesce adjacent fixed-width slots (including counts, whose wire
-        // widths are static) into a single `read_exact` call so async return
-        // readers keep their state machines small.
-        let flush_fixed = |stmts: &mut Vec<TokenStream>,
-                           fixed_len: &mut usize,
-                           counts: &mut Vec<(usize, usize, Ident, Ident)>| {
-            let len = *fixed_len;
-            if len == 0 {
-                return;
-            }
-            let decode_counts = counts.drain(..).map(|(offset, end, count, scalar)| {
-                let slice = if offset == 0 && end == len {
-                    quote!(&buf[start..filled])
-                } else if offset == 0 {
-                    quote!(&buf[start..start + #end])
+        Slot::Optional { field, value, .. } => {
+            let field = &field.name;
+            quote! {
+                let (#field, rest) = if rest.is_empty() {
+                    (::core::option::Option::None, rest)
                 } else {
-                    quote!(&buf[start + #offset..start + #end])
+                    let (value, rest) = <#value as ::bt_hci::FromHciBytes<'de>>::from_hci_bytes(rest)?;
+                    (::core::option::Option::Some(value), rest)
                 };
-                quote! {
-                    let (#count, _) =
-                        <#scalar as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes(#slice)?;
-                }
-            });
-            stmts.push(quote! {
-                let start = filled;
-                filled += #len;
-                reader
-                    .read_exact(
-                        buf.get_mut(start..filled)
-                            .ok_or(::bt_hci::ReadHciError::BufferTooSmall)?,
-                    )
-                    #wait?;
-                #(#decode_counts)*
-            });
-            *fixed_len = 0;
-        };
-
-        for slot in slots {
-            match slot {
-                Slot::Fixed { width, .. } => {
-                    fixed_len += usize::from(*width);
-                }
-                Slot::Count { counted, scalar } => {
-                    let offset = fixed_len;
-                    fixed_len += usize::from(scalar.width());
-                    counts.push((
-                        offset,
-                        fixed_len,
-                        count_of(counted),
-                        format_ident!("{}", scalar.name()),
-                    ));
-                }
-                Slot::Elements { field, element, .. } => {
-                    flush_fixed(&mut stmts, &mut fixed_len, &mut counts);
-                    let count = count_of(field);
-                    let width = usize::from(element.width());
-                    stmts.push(quote! {
-                        let start = filled;
-                        filled += usize::from(#count) * #width;
-                        reader
-                            .read_exact(
-                                buf.get_mut(start..filled)
-                                    .ok_or(::bt_hci::ReadHciError::BufferTooSmall)?,
-                            )
-                            #wait?;
-                    });
-                }
+            }
+        }
+        Slot::Selector { .. } | Slot::Union { .. } => {
+            unreachable!("plan rejects unions in return parameters")
+        }
+    });
+    let read_hci = emit_read_hci.then(|| {
+        let max_lens = slots.iter().map(|slot| {
+            let len = match slot {
+                Slot::Fixed { width, .. } => usize::from(*width),
+                Slot::Count { scalar, .. } => usize::from(scalar.width()),
+                Slot::Elements {
+                    capacity, element, ..
+                } => usize::from(*capacity) * usize::from(element.width()),
                 Slot::Selector { .. } | Slot::Union { .. } | Slot::Optional { .. } => {
-                    unreachable!("plan rejects unions and optional members in return parameters")
+                    unreachable!("ReadHci is not emitted for unions or optional return members")
+                }
+            };
+            quote!(#len)
+        });
+        let reads = |asynchronous: bool| {
+            let wait = asynchronous.then(|| quote!(.await));
+            let mut stmts = Vec::new();
+            let mut fixed_len: usize = 0;
+            let mut counts: Vec<(usize, usize, Ident, Ident)> = Vec::new();
+
+            // Coalesce adjacent fixed-width slots (including counts, whose wire
+            // widths are static) into a single `read_exact` call so async return
+            // readers keep their state machines small.
+            let flush_fixed = |stmts: &mut Vec<TokenStream>,
+                               fixed_len: &mut usize,
+                               counts: &mut Vec<(usize, usize, Ident, Ident)>| {
+                let len = *fixed_len;
+                if len == 0 {
+                    return;
+                }
+                let decode_counts = counts.drain(..).map(|(offset, end, count, scalar)| {
+                    let slice = if offset == 0 && end == len {
+                        quote!(&buf[start..filled])
+                    } else if offset == 0 {
+                        quote!(&buf[start..start + #end])
+                    } else {
+                        quote!(&buf[start + #offset..start + #end])
+                    };
+                    quote! {
+                        let (#count, _) =
+                            <#scalar as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes(#slice)?;
+                    }
+                });
+                stmts.push(quote! {
+                    let start = filled;
+                    filled += #len;
+                    reader
+                        .read_exact(
+                            buf.get_mut(start..filled)
+                                .ok_or(::bt_hci::ReadHciError::BufferTooSmall)?,
+                        )
+                        #wait?;
+                    #(#decode_counts)*
+                });
+                *fixed_len = 0;
+            };
+
+            for slot in slots {
+                match slot {
+                    Slot::Fixed { width, .. } => {
+                        fixed_len += usize::from(*width);
+                    }
+                    Slot::Count { counted, scalar } => {
+                        let offset = fixed_len;
+                        fixed_len += usize::from(scalar.width());
+                        counts.push((
+                            offset,
+                            fixed_len,
+                            count_of(counted),
+                            format_ident!("{}", scalar.name()),
+                        ));
+                    }
+                    Slot::Elements { field, element, .. } => {
+                        flush_fixed(&mut stmts, &mut fixed_len, &mut counts);
+                        let count = count_of(field);
+                        let width = usize::from(element.width());
+                        stmts.push(quote! {
+                            let start = filled;
+                            filled += usize::from(#count) * #width;
+                            reader
+                                .read_exact(
+                                    buf.get_mut(start..filled)
+                                        .ok_or(::bt_hci::ReadHciError::BufferTooSmall)?,
+                                )
+                                #wait?;
+                        });
+                    }
+                    Slot::Selector { .. } | Slot::Union { .. } | Slot::Optional { .. } => {
+                        unreachable!(
+                            "ReadHci is not emitted for unions or optional return members"
+                        )
+                    }
+                }
+            }
+            flush_fixed(&mut stmts, &mut fixed_len, &mut counts);
+            stmts
+        };
+        let (sync_reads, async_reads) = (reads(false), reads(true));
+        quote! {
+            #cfg
+            impl<'de> ::bt_hci::ReadHci<'de> for #name {
+                const MAX_LEN: usize = 0 #(+ #max_lens)*;
+
+                fn read_hci<R: ::embedded_io::Read>(
+                    mut reader: R,
+                    buf: &'de mut [u8],
+                ) -> Result<Self, ::bt_hci::ReadHciError<R::Error>> {
+                    let mut filled = 0;
+                    #(#sync_reads)*
+                    Ok(<Self as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(&buf[..filled])?)
+                }
+
+                async fn read_hci_async<R: ::embedded_io_async::Read>(
+                    mut reader: R,
+                    buf: &'de mut [u8],
+                ) -> Result<Self, ::bt_hci::ReadHciError<R::Error>> {
+                    let mut filled = 0;
+                    #(#async_reads)*
+                    Ok(<Self as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(&buf[..filled])?)
                 }
             }
         }
-        flush_fixed(&mut stmts, &mut fixed_len, &mut counts);
-        stmts
+    });
+    let doc = if has_status {
+        format!("Return parameters of [`{command}`] after the status.")
+    } else {
+        format!("Return parameters of [`{command}`].")
     };
-    let (sync_reads, async_reads) = (reads(false), reads(true));
-    let doc = format!("Return parameters of [`{command}`] after the status.");
     quote! {
         #cfg
         #[doc = #doc]
@@ -202,28 +247,7 @@ pub(crate) fn return_struct(
             }
         }
 
-        #cfg
-        impl<'de> ::bt_hci::ReadHci<'de> for #name {
-            const MAX_LEN: usize = 0 #(+ #max_lens)*;
-
-            fn read_hci<R: ::embedded_io::Read>(
-                mut reader: R,
-                buf: &'de mut [u8],
-            ) -> Result<Self, ::bt_hci::ReadHciError<R::Error>> {
-                let mut filled = 0;
-                #(#sync_reads)*
-                Ok(<Self as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(&buf[..filled])?)
-            }
-
-            async fn read_hci_async<R: ::embedded_io_async::Read>(
-                mut reader: R,
-                buf: &'de mut [u8],
-            ) -> Result<Self, ::bt_hci::ReadHciError<R::Error>> {
-                let mut filled = 0;
-                #(#async_reads)*
-                Ok(<Self as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(&buf[..filled])?)
-            }
-        }
+        #read_hci
     }
 }
 
@@ -595,18 +619,50 @@ pub(crate) fn encoded_command(
         Declares::System {
             opcode,
             return_type,
-        } => quote! {
-            #cfg
-            impl #generics ::stm32wb_hci::wire::SystemCommand for #name #generics {
-                const OPCODE: u16 = #opcode;
-                type Params = #params_name #generics;
-                type Return = #return_type;
+            has_status,
+        } => {
+            let (response_type, decode_body) = if has_status {
+                (
+                    quote!(::core::result::Result<#return_type, ::stm32wb_hci::wire::OrUnknown<::stm32wb_hci::shci::ShciStatus>>),
+                    quote! {
+                        let (status, rest) =
+                            <::stm32wb_hci::wire::OrUnknown<::stm32wb_hci::shci::ShciStatus> as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes(payload)?;
+                        match status {
+                            ::stm32wb_hci::wire::OrUnknown::Known(
+                                ::stm32wb_hci::shci::ShciStatus::Success,
+                            ) => <#return_type as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(rest)
+                                .map(::core::result::Result::Ok),
+                            status => ::core::result::Result::Ok(::core::result::Result::Err(status)),
+                        }
+                    },
+                )
+            } else {
+                (
+                    quote!(#return_type),
+                    quote! {
+                        <#return_type as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(payload)
+                    },
+                )
+            };
+            quote! {
+                #cfg
+                impl #generics ::stm32wb_hci::wire::SystemCommand for #name #generics {
+                    const OPCODE: u16 = #opcode;
+                    type Params = #params_name #generics;
+                    type Response = #response_type;
 
-                fn params(&self) -> &Self::Params {
-                    &self.0
+                    fn params(&self) -> &Self::Params {
+                        &self.0
+                    }
+
+                    fn decode_response(
+                        payload: &[u8],
+                    ) -> ::core::result::Result<Self::Response, ::bt_hci::FromHciBytesError> {
+                        #decode_body
+                    }
                 }
             }
-        },
+        }
     };
     Ok(quote! {
         #cfg
@@ -665,10 +721,12 @@ pub(crate) enum Declares {
         ocf: u16,
         return_type: Option<TokenStream>,
     },
-    /// A system command, with its opcode and return type.
+    /// A system command, with its opcode, return type, and whether its
+    /// Command Complete payload begins with `ShciStatus`.
     System {
         opcode: u16,
         return_type: TokenStream,
+        has_status: bool,
     },
 }
 

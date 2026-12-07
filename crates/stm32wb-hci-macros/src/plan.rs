@@ -568,7 +568,7 @@ pub(crate) fn plan<'a>(
                 FieldType::Union { .. } if side != Side::Params => {
                     return unsupported("a union");
                 }
-                FieldType::Optional(_) if side != Side::Params => {
+                FieldType::Optional(_) if side == Side::Event => {
                     return unsupported("optional");
                 }
                 FieldType::Optional(scalar) => {
