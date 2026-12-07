@@ -4,8 +4,8 @@ use itertools::Itertools;
 
 use crate::annotations::{Annotation, Annotations, LayoutSlot};
 use crate::{
-    Bundled, Catalog, Command, CommandDefinition, DirectSignature, Error, Event, EventDefinition,
-    Family, Field, Layout, Profile, Structs, Version, profiles_at,
+    Bundled, Catalog, Command, CommandDefinition, CommandScope, DirectSignature, Error, Event,
+    EventDefinition, EventScope, Family, Field, Layout, Profile, Structs, Version, profiles_at,
 };
 
 /// One Cube release running one stack profile.
@@ -188,6 +188,104 @@ impl Bundled {
                 }
             }
         }
+        representatives
+    }
+
+    /// One release for each distinct system-channel (SHCI) interface: the
+    /// first release with each distinct set of resolved system commands,
+    /// system events, their documented domains, and system status codes.
+    /// Empty for platforms without a system channel.
+    pub fn distinct_system_releases(&self) -> Vec<Version> {
+        let has_system = self
+            .catalog
+            .commands
+            .iter()
+            .any(|command| command.scope == CommandScope::System)
+            || self
+                .catalog
+                .events
+                .iter()
+                .any(|event| event.scope == EventScope::System)
+            || !self.catalog.shci_statuses.is_empty();
+
+        if !has_system {
+            return Vec::new();
+        }
+
+        let annotation = |provenance: Provenance<'_>| match provenance {
+            Provenance::Extracted => 0,
+            Provenance::Annotated(annotation) => ptr(annotation),
+        };
+
+        let mut seen = std::collections::BTreeSet::new();
+        let mut representatives = Vec::new();
+        for release in self.catalog.versions() {
+            let mut key = Vec::new();
+
+            for command in self
+                .catalog
+                .commands
+                .iter()
+                .filter(|command| command.scope == CommandScope::System)
+            {
+                if let Some(active) = active_command(&self.annotations, command, release) {
+                    key.push([
+                        ptr(active.definition),
+                        annotation(active.params.provenance),
+                        active
+                            .returns
+                            .map_or(0, |returns| annotation(returns.provenance)),
+                        active.excluded.map_or(0, ptr),
+                    ]);
+
+                    for domain in command
+                        .domains
+                        .iter()
+                        .filter(|domain| domain.releases.contains(release))
+                    {
+                        key.push([ptr(domain), 0, 0, 0]);
+                    }
+                }
+            }
+
+            for event in self
+                .catalog
+                .events
+                .iter()
+                .filter(|event| event.scope == EventScope::System)
+            {
+                if let Some(active) = active_event(&self.annotations, event, release) {
+                    key.push([
+                        ptr(active.definition),
+                        annotation(active.payload.provenance),
+                        0,
+                        active.excluded.map_or(0, ptr),
+                    ]);
+
+                    for domain in event
+                        .domains
+                        .iter()
+                        .filter(|domain| domain.releases.contains(release))
+                    {
+                        key.push([ptr(domain), 0, 0, 0]);
+                    }
+                }
+            }
+
+            for status in self
+                .catalog
+                .shci_statuses
+                .iter()
+                .filter(|status| status.releases.contains(release))
+            {
+                key.push([ptr(status), 0, 0, 0]);
+            }
+
+            if seen.insert(key) {
+                representatives.push(release);
+            }
+        }
+
         representatives
     }
 }
