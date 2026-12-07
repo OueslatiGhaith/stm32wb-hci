@@ -22,10 +22,34 @@ use proc_macro2::{Span, TokenStream as TokenStream2};
 use quote::quote;
 use stm32wb_catalog::{Bundled, Catalog, Platform, Profile, bundled};
 
-/// Every platform's bundled catalog, in `Platform::ALL` order.
+/// The single platform selected by `stm32wb-hci`'s build script, if any.
+pub(crate) fn active_platform() -> Option<Platform> {
+    match std::env::var("STM32WB_HCI_PLATFORM").ok().as_deref() {
+        Some("stm32wb") => Some(Platform::Stm32wb),
+        Some("stm32wba") => Some(Platform::Stm32wba),
+        _ => None,
+    }
+}
+
+/// The platforms to expand declarations for.
+pub(crate) fn active_platforms() -> &'static [Platform] {
+    match active_platform() {
+        Some(Platform::Stm32wb) => &[Platform::Stm32wb],
+        Some(Platform::Stm32wba) => &[Platform::Stm32wba],
+        None => &Platform::ALL,
+    }
+}
+
+/// Whether `Direct` implementations should be emitted for the current build.
+pub(crate) fn direct_enabled() -> bool {
+    !matches!(std::env::var("STM32WB_HCI_DIRECT").ok().as_deref(), Some("0"))
+}
+
+/// Bundled catalogs for the active platform(s), in `Platform::ALL` order.
 pub(crate) fn catalogs() -> syn::Result<Vec<&'static Bundled>> {
-    Platform::ALL
-        .into_iter()
+    active_platforms()
+        .iter()
+        .copied()
         .map(|platform| {
             bundled(platform).map_err(|error| {
                 syn::Error::new(
@@ -55,6 +79,25 @@ pub(crate) fn per_platform(
         .filter(|bundled| has(&bundled.catalog))
         .collect::<Vec<_>>();
     if having.is_empty() {
+        if let Some(active) = active_platform()
+            && catalogs.len() == 1
+            && catalogs[0].catalog.platform == active
+        {
+            for other in Platform::ALL.into_iter().filter(|&p| p != active) {
+                let other_bundled = bundled(other).map_err(|error| {
+                    syn::Error::new(
+                        Span::call_site(),
+                        format!(
+                            "the bundled {} catalog is invalid: {error}",
+                            other.package()
+                        ),
+                    )
+                })?;
+                if has(&other_bundled.catalog) {
+                    return Ok(TokenStream2::new());
+                }
+            }
+        }
         return expand(catalogs[0]);
     }
     let mut tokens = TokenStream2::new();
@@ -91,7 +134,7 @@ pub fn check_target(input: TokenStream) -> TokenStream {
         return error("check_target! takes no arguments");
     }
     let mut catalogs = Vec::new();
-    for platform in Platform::ALL {
+    for &platform in active_platforms() {
         match bundled(platform) {
             Ok(bundled) => catalogs.push(&bundled.catalog),
             Err(error) => return self::error(&format!("a bundled catalog is invalid: {error}")),
@@ -135,17 +178,20 @@ pub fn check_target(input: TokenStream) -> TokenStream {
     );
     let profile_message = format!(
         "enable at most one stack-* feature, naming the BLE stack profile ({})",
-        listed(&|catalog| format!(
-            "for {}: {}",
-            catalog.platform.package(),
-            catalog
-                .platform
-                .profiles()
-                .iter()
-                .map(|profile| profile.name())
-                .collect::<Vec<_>>()
-                .join(", ")
-        ))
+        Platform::ALL
+            .iter()
+            .map(|platform| format!(
+                "for {}: {}",
+                platform.package(),
+                platform
+                    .profiles()
+                    .iter()
+                    .map(|profile| profile.name())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))
+            .collect::<Vec<_>>()
+            .join("; ")
     );
     let wba_profiles = Platform::Stm32wba
         .profiles()
@@ -628,8 +674,9 @@ pub fn att_bearer_range(input: TokenStream) -> TokenStream {
     if !input.is_empty() {
         return error("att_bearer_range! takes no arguments");
     }
-    match Platform::ALL
-        .into_iter()
+    match active_platforms()
+        .iter()
+        .copied()
         .map(|platform| {
             bundled(platform)
                 .map_err(|error| format!("a bundled catalog is invalid: {error}"))

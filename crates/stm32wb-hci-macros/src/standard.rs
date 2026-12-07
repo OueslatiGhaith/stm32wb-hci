@@ -332,57 +332,61 @@ fn expand_entry(
         releases.dedup();
         let releases = releases.join(", ");
         let opcode = facts.opcode;
-        let message =
+        let opcode_message =
             format!("{latest} is opcode 0x{opcode:04X} in {releases}, but `{shown}` has another");
-        tokens.extend(quote_spanned! {ty.span()=>
-            #cfg
-            const _: () = ::core::assert!(
-                <#checked as ::bt_hci::cmd::Cmd>::OPCODE.to_raw() == #opcode,
-                #message
-            );
-        });
         let completion = match facts.completion {
             Completion::CommandComplete => quote!(completes_with_command_complete),
             Completion::CommandStatus => quote!(completes_with_command_status),
         };
-        tokens.extend(quote_spanned! {ty.span()=>
-            #cfg
-            const _: () = ::stm32wb_hci::wire::#completion::<#checked>();
-        });
-        if let Some(width) = facts.params {
+        let params_check = facts.params.map(|width| {
             let message = format!(
                 "{latest}'s parameters are {width} bytes in {releases}, but `{shown}` encodes \
                  another width"
             );
-            tokens.extend(quote_spanned! {ty.span()=>
-                #cfg
-                const _: () = ::core::assert!(
+            quote_spanned! {ty.span()=>
+                ::core::assert!(
                     ::stm32wb_hci::wire::fixed_width::<
                         <#checked as ::bt_hci::cmd::Cmd>::Params
                     >() == #width,
                     #message
                 );
-            });
-        }
-        if let (Completion::CommandComplete, Some(width)) = (facts.completion, facts.returns) {
-            let message = format!(
-                "{latest} returns {width} bytes after its status in {releases}, but `{shown}` \
-                 decodes another width"
-            );
-            tokens.extend(quote_spanned! {ty.span()=>
-                #cfg
-                const _: () = ::core::assert!(
-                    ::stm32wb_hci::wire::fixed_width::<
-                        <#checked as ::bt_hci::cmd::SyncCmd>::Return
-                    >() == #width,
-                    #message
+            }
+        });
+        let returns_check = match (facts.completion, facts.returns) {
+            (Completion::CommandComplete, Some(width)) => {
+                let message = format!(
+                    "{latest} returns {width} bytes after its status in {releases}, but `{shown}` \
+                     decodes another width"
                 );
-            });
-        }
+                Some(quote_spanned! {ty.span()=>
+                    ::core::assert!(
+                        ::stm32wb_hci::wire::fixed_width::<
+                            <#checked as ::bt_hci::cmd::SyncCmd>::Return
+                        >() == #width,
+                        #message
+                    );
+                })
+            }
+            _ => None,
+        };
+        tokens.extend(quote_spanned! {ty.span()=>
+            #cfg
+            const _: () = {
+                ::core::assert!(
+                    <#checked as ::bt_hci::cmd::Cmd>::OPCODE.to_raw() == #opcode,
+                    #opcode_message
+                );
+                ::stm32wb_hci::wire::#completion::<#checked>();
+                #params_check
+                #returns_check
+            };
+        });
     }
-    tokens.extend(crate::direct::expand(bundled, &c_name, |_| {
-        (quote!(#ty), generics.clone())
-    })?);
+    if crate::direct_enabled() {
+        tokens.extend(crate::direct::expand(bundled, &c_name, |_| {
+            (quote!(#ty), generics.clone())
+        })?);
+    }
     tokens.extend(
         complete::declared(bundled, complete::Kind::Command, &c_name)
             .map_err(|failure| error(failure.to_string()))?,

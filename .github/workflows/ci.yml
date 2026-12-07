@@ -1,6 +1,20 @@
 name: CI
 
-on: [pull_request, push]
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_RELEASE_DEBUG: 0
+  CARGO_PROFILE_DEV_BUILD_OVERRIDE_OPT_LEVEL: 3
 
 jobs:
   build:
@@ -11,6 +25,7 @@ jobs:
         with:
           toolchain: stable
           target: thumbv7em-none-eabihf
+      - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --target=thumbv7em-none-eabihf
       - run: cargo build --features=defmt --release --target=thumbv7em-none-eabihf
 
@@ -21,39 +36,25 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
-          target: thumbv7em-none-eabihf
+      - uses: Swatinem/rust-cache@v2
       - run: cargo test --verbose -p stm32wb-hci -p stm32wb-hci-macros
 
   targets:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
-      - name: Test every distinct release and stack profile
-        run: |
-          targets="$(cargo run -q -p stm32wb-catalog-extract -- targets)
-          $(cargo run -q -p stm32wb-catalog-extract -- targets --platform stm32wba)"
-          for features in $targets; do
-            echo "::group::$features"
-            cargo test --lib --no-default-features --features "$features"
-            echo "::endgroup::"
-          done
-      - name: Test SHCI-only STM32WB builds (no BLE stack profile)
-        run: |
-          for features in fw_1_15_0 fw_1_17_3 fw_1_24_0 fw_1_25_0; do
-            echo "::group::$features"
-            cargo test --lib --no-default-features --features "$features"
-            echo "::endgroup::"
-          done
-      - name: Test the direct calls of every distinct STM32WBA release and stack profile
-        run: |
-          for features in $(cargo run -q -p stm32wb-catalog-extract -- targets --platform stm32wba); do
-            echo "::group::$features,direct"
-            cargo test --lib --test direct --no-default-features --features "$features,direct"
-            echo "::endgroup::"
-          done
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: targets
+          save-if: ${{ matrix.shard == 0 }}
+      - name: Test every distinct target (shard ${{ matrix.shard }})
+        run: .github/scripts/test-targets.sh ${{ matrix.shard }} 6
 
   example:
     runs-on: ubuntu-latest
@@ -62,6 +63,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           target: thumbv7em-none-eabi
+      - uses: Swatinem/rust-cache@v2
       - run: cargo check -p stm32wb55-embassy --target thumbv7em-none-eabi
 
   catalog:
@@ -71,8 +73,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
+      - uses: Swatinem/rust-cache@v2
       - name: Install libclang
-        run: sudo apt-get update && sudo apt-get install --yes libclang-dev
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
       - run: cargo test -p stm32wb-catalog -p stm32wb-catalog-extract
       - name: Audit the catalog annotations
         run: cargo run -p stm32wb-catalog-extract -- audit
@@ -81,14 +84,35 @@ jobs:
 
   catalog-reproducible:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
+      - name: Check whether catalog or extractor changed
+        id: filter
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          changed="$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename')"
+          if printf '%s\n' "$changed" | grep -Eq '^(crates/stm32wb-catalog/|crates/stm32wb-catalog-extract/|\.github/workflows/ci\.yml|Cargo\.lock$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.filter.outputs.run != 'false'
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.filter.outputs.run != 'false'
         with:
           toolchain: stable
+      - uses: Swatinem/rust-cache@v2
+        if: steps.filter.outputs.run != 'false'
       - name: Install libclang
-        run: sudo apt-get update && sudo apt-get install --yes libclang-dev
+        if: steps.filter.outputs.run != 'false'
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
       - name: Fetch STM32CubeWB tags without a worktree
+        if: steps.filter.outputs.run != 'false'
         run: |
           git clone --filter=blob:none --no-checkout https://github.com/STMicroelectronics/STM32CubeWB.git STM32CubeWB
           git -C STM32CubeWB fetch --tags --filter=blob:none
@@ -96,4 +120,5 @@ jobs:
           git clone --filter=blob:none --no-checkout https://github.com/STMicroelectronics/stm32-mw-wpan.git STM32CubeWB/Middlewares/ST/STM32_WPAN
           git -C STM32CubeWB/Middlewares/ST/STM32_WPAN fetch --tags --filter=blob:none
       - name: Re-extract the catalog from the tagged sources
-        run: cargo run -p stm32wb-catalog-extract -- check
+        if: steps.filter.outputs.run != 'false'
+        run: cargo run --release -p stm32wb-catalog-extract -- check

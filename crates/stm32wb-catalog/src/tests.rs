@@ -1278,6 +1278,18 @@ fn distinct_targets_cover_every_interface_once() {
 }
 
 #[test]
+fn distinct_system_releases_cover_shci_changes() {
+    let wb = bundled(Platform::Stm32wb).unwrap();
+    let releases = wb.distinct_system_releases();
+    assert!(!releases.is_empty());
+    assert_eq!(releases[0], wb.catalog.versions().next().unwrap());
+    assert!(releases.len() < wb.catalog.versions().count());
+
+    let wba = bundled(Platform::Stm32wba).unwrap();
+    assert!(wba.distinct_system_releases().is_empty());
+}
+
+#[test]
 fn items_follow_the_platform_and_profile_conditions() {
     let domain = |kind, items: &[&str]| Domain {
         kind,

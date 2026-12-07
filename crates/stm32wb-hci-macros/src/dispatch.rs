@@ -154,12 +154,39 @@ pub(crate) fn expand_in(
         }
         borrowing.push(tokens.borrowing);
     }
+    let active = crate::active_platform().filter(|&active| {
+        catalogs.len() == 1 && catalogs[0].catalog.platform == active
+    });
     for (variant, placed) in input.variants.iter().zip(&placed) {
         if placed.is_empty() {
-            return Err(syn::Error::new(
-                variant.c_name.span(),
-                format!("no catalog has an event {}", variant.c_name),
-            ));
+            let on_other = if let Some(active) = active {
+                let name = variant.c_name.to_string();
+                let mut found = false;
+                for other in Platform::ALL.into_iter().filter(|&p| p != active) {
+                    let other_bundled = stm32wb_catalog::bundled(other).map_err(|error| {
+                        syn::Error::new(
+                            variant.c_name.span(),
+                            format!(
+                                "the bundled {} catalog is invalid: {error}",
+                                other.package()
+                            ),
+                        )
+                    })?;
+                    if other_bundled.catalog.event_named(&name).is_some() {
+                        found = true;
+                        break;
+                    }
+                }
+                found
+            } else {
+                false
+            };
+            if !on_other {
+                return Err(syn::Error::new(
+                    variant.c_name.span(),
+                    format!("no catalog has an event {}", variant.c_name),
+                ));
+            }
         }
     }
 
@@ -172,7 +199,12 @@ pub(crate) fn expand_in(
         quote!(#[cfg(any(#(#predicates),*))])
     };
 
-    let declarations = input.variants.iter().zip(&placed).map(|(variant, placed)| {
+    let declarations = input
+        .variants
+        .iter()
+        .zip(&placed)
+        .filter(|(_, placed)| !placed.is_empty())
+        .map(|(variant, placed)| {
         let cfg = any(placed);
         let (attrs, variant_name, ty) = (&variant.attrs, &variant.name, &variant.ty);
         let mut names = placed
@@ -201,7 +233,12 @@ pub(crate) fn expand_in(
             "standard_event!",
         ),
     };
-    let decodes = input.variants.iter().zip(&placed).map(|(variant, placed)| {
+    let decodes = input
+        .variants
+        .iter()
+        .zip(&placed)
+        .filter(|(_, placed)| !placed.is_empty())
+        .map(|(variant, placed)| {
         let cfg = any(placed);
         let (variant_name, ty) = (&variant.name, &variant.ty);
         match channel {

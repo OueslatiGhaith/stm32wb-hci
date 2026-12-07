@@ -192,7 +192,8 @@ fn platform_checks(bundled: &Bundled) -> Result<(Vec<&str>, TokenStream), Error>
                 )
             }
         };
-        let direct_check = (catalog.platform == Platform::Stm32wba
+        let direct_check = (crate::direct_enabled()
+            && catalog.platform == Platform::Stm32wba
             && matches!(kind, Kind::Command))
         .then(|| {
             quote! {
