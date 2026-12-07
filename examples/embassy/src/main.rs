@@ -27,7 +27,8 @@ use stm32wb_hci::{
     },
     adv_data::local_name_structure,
     event::BleEvent,
-    shci::{BleInit, BleInitParams},
+    shci::{BleInit, BleInitParams, ReadyResponse},
+    wire::OrUnknown,
 };
 
 use {defmt_rtt as _, panic_probe as _};
@@ -61,7 +62,9 @@ async fn main(spawner: Spawner) {
     // CPU2 must announce that wireless firmware is running before SHCI commands are valid.
     info!("wait CPU2 ready event");
     match sys.read_ready().await {
-        Ok(transport::SysEventReady::WirelessFwRunning) => info!("wireless firmware running"),
+        Ok(OrUnknown::Known(ReadyResponse::WirelessFwRunning)) => {
+            info!("wireless firmware running")
+        }
         Ok(_) => {
             error!("CPU2 not running wireless firmware");
             return;

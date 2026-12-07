@@ -12865,6 +12865,55 @@ returns = [
     "error_code: u8",
 ]
 
+[[commands.domains]]
+releases = "1.15.0..=1.24.0"
+member = "error_code"
+returned = true
+values = [
+    "0x00: FUS_STATE_ERROR_NO_ERROR",
+    "0x01: FUS_STATE_ERROR_IMG_NOT_FOUND",
+    "0x02: FUS_STATE_ERROR_IMG_CORRUPT",
+    "0x03: FUS_STATE_ERROR_IMG_NOT_AUTHENTIC",
+    "0x04: FUS_STATE_ERROR_IMG_NOT_ENOUGH_SPACE",
+    "0x05: FUS_STATE_ERROR_IMAGE_USRABORT",
+    "0x06: FUS_STATE_ERROR_IMAGE_ERSERROR",
+    "0x07: FUS_STATE_ERROR_IMAGE_WRTERROR",
+    "0x08: FUS_STATE_ERROR_AUTH_TAG_ST_NOTFOUND",
+    "0x09: FUS_STATE_ERROR_AUTH_TAG_CUST_NOTFOUND",
+    "0x0A: FUS_STATE_ERROR_AUTH_KEY_LOCKED",
+    "0x11: FUS_STATE_ERROR_FW_ROLLBACK_ERROR",
+    "0xFE: FUS_STATE_ERROR_STATE_NOT_RUNNING",
+    "0xFF: FUS_STATE_ERROR_ERR_UNKNOWN",
+]
+
+[[commands.domains]]
+releases = "1.25.0"
+member = "error_code"
+returned = true
+values = [
+    "0x00: FUS_STATE_ERROR_NO_ERROR",
+    "0x01: FUS_STATE_ERROR_IMG_NOT_FOUND",
+    "0x02: FUS_STATE_ERROR_IMG_CORRUPT",
+    "0x03: FUS_STATE_ERROR_IMG_NOT_AUTHENTIC",
+    "0x04: FUS_STATE_ERROR_IMG_NOT_ENOUGH_SPACE",
+    "0x05: FUS_STATE_ERROR_IMAGE_USRABORT",
+    "0x06: FUS_STATE_ERROR_IMAGE_ERSERROR",
+    "0x07: FUS_STATE_ERROR_IMAGE_WRTERROR",
+    "0x08: FUS_STATE_ERROR_AUTH_TAG_ST_NOTFOUND",
+    "0x09: FUS_STATE_ERROR_AUTH_TAG_CUST_NOTFOUND",
+    "0x0A: FUS_STATE_ERROR_AUTH_KEY_LOCKED",
+    "0x11: FUS_STATE_ERROR_FW_ROLLBACK_ERROR",
+    "0x12: FUS_STATE_ERROR_BUSY",
+    "0x13: FUS_STATE_ERROR_CKS_OPERATION_NOT_ALLOWED",
+    "0xF8: FUS_STATE_ERROR_INVALID_OB",
+    "0xF9: FUS_STATE_ERROR_INVALID_ARGUMENT",
+    "0xFA: FUS_STATE_ERROR_USB_OBSOLETE",
+    "0xFB: FUS_STATE_ERROR_CRITICAL_FAILURE",
+    "0xFC: FUS_STATE_ERROR_FORBIDDEN",
+    "0xFE: FUS_STATE_ERROR_STATE_NOT_RUNNING",
+    "0xFF: FUS_STATE_ERROR_ERR_UNKNOWN",
+]
+
 [[commands]]
 scope = "system"
 opcode = "0xFC54"
@@ -13429,6 +13478,14 @@ completion = "command-complete"
 params = ["erase_activity: u8"]
 returns = ["Status: u8"]
 
+[[commands.domains]]
+releases = "1.15.0..=1.25.0"
+member = "erase_activity"
+values = [
+    "0x00: ERASE_ACTIVITY_OFF",
+    "0x01: ERASE_ACTIVITY_ON",
+]
+
 [[commands]]
 scope = "system"
 opcode = "0xFC6A"
@@ -13453,6 +13510,16 @@ releases = "1.15.0..=1.25.0"
 completion = "command-complete"
 params = ["Mode: u8"]
 returns = ["Status: u8"]
+
+[[commands.domains]]
+releases = "1.15.0..=1.25.0"
+member = "Mode"
+values = [
+    "0x00: BLE_ENABLE",
+    "0x01: THREAD_ENABLE",
+    "0x02: ZIGBEE_ENABLE",
+    "0x03: MAC_ENABLE",
+]
 
 [[commands]]
 scope = "system"
@@ -13479,6 +13546,15 @@ completion = "command-complete"
 params = ["Ip: u8"]
 returns = ["Status: u8"]
 
+[[commands.domains]]
+releases = "1.15.0..=1.25.0"
+member = "Ip"
+values = [
+    "0x00: BLE_IP",
+    "0x01: THREAD_IP",
+    "0x02: ZIGBEE_IP",
+]
+
 [[commands]]
 scope = "system"
 opcode = "0xFC6C"
@@ -13503,6 +13579,15 @@ releases = "1.15.0..=1.25.0"
 completion = "command-complete"
 params = ["Ip: u8"]
 returns = ["Status: u8"]
+
+[[commands.domains]]
+releases = "1.15.0..=1.25.0"
+member = "Ip"
+values = [
+    "0x00: BLE_IP",
+    "0x01: THREAD_IP",
+    "0x02: ZIGBEE_IP",
+]
 
 [[commands]]
 scope = "system"
@@ -13531,6 +13616,15 @@ params = [
     "FlagRadioLowPowerOn: u8",
 ]
 returns = ["Status: u8"]
+
+[[commands.domains]]
+releases = "1.15.0..=1.25.0"
+member = "Ip"
+values = [
+    "0x00: BLE_IP",
+    "0x01: THREAD_IP",
+    "0x02: ZIGBEE_IP",
+]
 
 [[commands]]
 scope = "system"
@@ -13688,6 +13782,14 @@ releases = "1.15.0..=1.25.0"
 completion = "command-complete"
 params = ["Source: u8"]
 returns = ["Status: u8"]
+
+[[commands.domains]]
+releases = "1.15.0..=1.25.0"
+member = "Source"
+values = [
+    "0x00: FLASH_ACTIVITY_CONTROL_PES",
+    "0x01: FLASH_ACTIVITY_CONTROL_SEM7",
+]
 
 [[commands]]
 scope = "system"
@@ -13852,6 +13954,15 @@ releases = "1.17.3..=1.25.0"
 completion = "command-complete"
 params = ["clockSel: u8"]
 returns = ["Status: u8"]
+
+[[commands.domains]]
+releases = "1.17.3..=1.25.0"
+member = "clockSel"
+values = [
+    "0x00: SET_SYSTEM_CLOCK_HSE_TO_PLL",
+    "0x01: SET_SYSTEM_CLOCK_PLL_ON_TO_HSE",
+    "0x02: SET_SYSTEM_CLOCK_PLL_OFF_TO_HSE",
+]
 
 [[events]]
 scope = "standard"
@@ -18141,6 +18252,24 @@ releases = "1.15.0..=1.25.0"
 [events.definitions.payload]
 unresolved = "SHCI_C2_Ready_Evt_t.sysevt_ready_rsp has enum type SHCI_SysEvt_Ready_Rsp_t, whose width depends on the CPU2 ABI"
 
+[[events.domains]]
+releases = "1.15.0..=1.23.0"
+member = "sysevt_ready_rsp"
+values = [
+    "0x00: WIRELESS_FW_RUNNING",
+    "0x01: FUS_FW_RUNNING",
+]
+
+[[events.domains]]
+releases = "1.24.0..=1.25.0"
+member = "sysevt_ready_rsp"
+values = [
+    "0x00: WIRELESS_FW_RUNNING",
+    "0x01: FUS_FW_RUNNING",
+    "0x10: NVM_BACKUP_RUNNING",
+    "0x11: NVM_RESTORE_RUNNING",
+]
+
 [[events]]
 scope = "system"
 code = "0x9201"
@@ -18165,6 +18294,16 @@ releases = "1.15.0..=1.25.0"
 
 [events.definitions.payload]
 unresolved = "SHCI_C2_ErrorNotif_Evt_t.errorCode has enum type SCHI_SystemErrCode_t, whose width depends on the CPU2 ABI"
+
+[[events.domains]]
+releases = "1.15.0..=1.25.0"
+member = "errorCode"
+values = [
+    "0x00: ERR_BLE_INIT",
+    "0x7D: ERR_THREAD_LLD_FATAL_ERROR",
+    "0x7E: ERR_THREAD_UNKNOWN_CMD",
+    "0xC8: ERR_ZIGBEE_UNKNOWN_CMD",
+]
 
 [[events]]
 scope = "system"
@@ -18730,4 +18869,44 @@ value = "0x98"
 [[statuses]]
 releases = "1.15.0..=1.25.0"
 name = "BLE_STATUS_TIMEOUT"
+value = "0xFF"
+
+[[shci_statuses]]
+releases = "1.15.0..=1.25.0"
+name = "SHCI_Success"
+value = "0x00"
+
+[[shci_statuses]]
+releases = "1.15.0..=1.25.0"
+name = "SHCI_UNKNOWN_CMD"
+value = "0x01"
+
+[[shci_statuses]]
+releases = "1.15.0..=1.25.0"
+name = "SHCI_MEMORY_CAPACITY_EXCEEDED_ERR_CODE"
+value = "0x07"
+
+[[shci_statuses]]
+releases = "1.15.0..=1.25.0"
+name = "SHCI_ERR_UNSUPPORTED_FEATURE"
+value = "0x11"
+
+[[shci_statuses]]
+releases = "1.15.0..=1.25.0"
+name = "SHCI_ERR_INVALID_HCI_CMD_PARAMS"
+value = "0x12"
+
+[[shci_statuses]]
+releases = "1.15.0..=1.25.0"
+name = "SHCI_ERR_INVALID_PARAMS"
+value = "0x42"
+
+[[shci_statuses]]
+releases = "1.15.0..=1.25.0"
+name = "SHCI_ERR_INVALID_PARAMS_V2"
+value = "0x92"
+
+[[shci_statuses]]
+releases = "1.15.0..=1.25.0"
+name = "SHCI_FUS_CMD_NOT_SUPPORTED"
 value = "0xFF"

@@ -13,7 +13,8 @@ use std::collections::BTreeMap;
 
 use clang::{Entity, EntityKind, TranslationUnit, TypeKind};
 use stm32wb_catalog::{
-    CommandScope, Completion, EventScope, Field, FieldType, Layout, Scalar, Structs,
+    CommandScope, Completion, Domain, DomainItem, DomainKind, EventScope, Field, FieldType, Layout,
+    Scalar, Structs,
 };
 
 use crate::c::{self, CRecord, CType, descendants, int_value, local, operator, parameter, strip};
@@ -21,6 +22,105 @@ use crate::commands::ExtractedCommand;
 use crate::events::ExtractedEvent;
 
 const CODES: &str = "SHCI_SUB_EVT_CODE_t";
+const CMD_STATUS: &str = "SHCI_CmdStatus_t";
+
+/// The SHCI command status codes `SHCI_CmdStatus_t` defines in `shci.h`.
+pub fn statuses(unit: &TranslationUnit<'_>) -> Result<Vec<(String, u8)>> {
+    let decl = unit
+        .get_entity()
+        .get_children()
+        .into_iter()
+        .find(|entity| {
+            entity.get_kind() == EntityKind::TypedefDecl
+                && entity.get_name().as_deref() == Some(CMD_STATUS)
+        })
+        .and_then(|typedef| typedef.get_typedef_underlying_type())
+        .and_then(enum_decl)
+        .with_context(|| format!("{CMD_STATUS} is not declared as an enum"))?;
+    let mut values = Vec::new();
+    for constant in decl.get_children() {
+        if constant.get_kind() != EntityKind::EnumConstantDecl {
+            continue;
+        }
+        let name = constant
+            .get_name()
+            .context("an SHCI status code has no name")?;
+        let value = constant
+            .get_enum_constant_value()
+            .and_then(|(value, _)| u8::try_from(value).ok())
+            .with_context(|| format!("{name} is not an 8-bit status code"))?;
+        values.push((name, value));
+    }
+    if values.is_empty() {
+        bail!("{CMD_STATUS} has no enumerators");
+    }
+    Ok(values)
+}
+
+fn enum_decl(ty: clang::Type<'_>) -> Option<Entity<'_>> {
+    ty.get_canonical_type()
+        .get_declaration()
+        .filter(|declaration| declaration.get_kind() == EntityKind::EnumDecl)
+}
+
+fn enum_domain(decl: Entity<'_>) -> Result<Domain> {
+    let mut items = Vec::new();
+    for constant in decl.get_children() {
+        if constant.get_kind() != EntityKind::EnumConstantDecl {
+            continue;
+        }
+        let name = constant
+            .get_name()
+            .context("an SHCI enum constant has no name")?;
+        let (value, _) = constant
+            .get_enum_constant_value()
+            .with_context(|| format!("{name} has no enum value"))?;
+        items.push(DomainItem {
+            first: value,
+            last: value,
+            hex_digits: Some(2),
+            label: Some(name),
+        });
+    }
+    if items.is_empty() {
+        bail!("an SHCI enum has no enumerators");
+    }
+    Ok(Domain {
+        kind: DomainKind::Values,
+        items,
+        unit_us: None,
+    })
+}
+
+fn record_enum_domains(
+    record_name: &str,
+    entities: &[Entity<'_>],
+) -> Result<Vec<(String, bool, Domain)>> {
+    let Some(record) = entities
+        .iter()
+        .find(|entity| {
+            entity.get_kind() == EntityKind::TypedefDecl
+                && entity.get_name().as_deref() == Some(record_name)
+        })
+        .and_then(|typedef| typedef.get_typedef_underlying_type())
+        .and_then(|ty| ty.get_canonical_type().get_declaration())
+        .filter(|decl| decl.get_kind() == EntityKind::StructDecl)
+    else {
+        return Ok(Vec::new());
+    };
+    let mut domains = Vec::new();
+    for field in record.get_children() {
+        if field.get_kind() != EntityKind::FieldDecl {
+            continue;
+        }
+        let Some(decl) = field.get_type().and_then(enum_decl) else {
+            continue;
+        };
+        let field_name = field.get_name().context("an SHCI event field has no name")?;
+        domains.push((field_name, false, enum_domain(decl)?));
+    }
+    Ok(domains)
+}
 
 pub fn extract(
     unit: &TranslationUnit<'_>,
@@ -89,11 +189,13 @@ pub fn extract(
             .and_then(|(value, _)| u16::try_from(value).ok())
             .with_context(|| format!("{name} is not a 16-bit code"))?;
         let mut structs = Structs::new();
+        let mut domains = Vec::new();
         let payload = match documented.get(&name).map(Vec::as_slice) {
             None | Some([]) => {
                 Layout::Unresolved(format!("shci.h documents no payload structure for {name}"))
             }
             Some([record_name]) => {
+                domains = record_enum_domains(record_name, &entities)?;
                 payload(record_name, records, &mut structs).unwrap_or_else(|reason| {
                     structs.clear();
                     Layout::Unresolved(reason)
@@ -110,7 +212,7 @@ pub fn extract(
             payload,
             structs,
             bearers: Vec::new(),
-            domains: Vec::new(),
+            domains,
         });
     }
     if events.is_empty() {
@@ -205,6 +307,7 @@ pub fn commands(
             },
         );
         let returns = returns_layout(function).unwrap_or_else(Layout::Unresolved);
+        let domains = command_enum_domains(function, &params, &returns)?;
         commands.push(ExtractedCommand {
             scope: CommandScope::System,
             opcode,
@@ -215,7 +318,7 @@ pub fn commands(
             status_only_return: false,
             structs,
             bearers: Vec::new(),
-            domains: Vec::new(),
+            domains,
             proven_counts: Vec::new(),
             byte_counted: Vec::new(),
         });
@@ -507,4 +610,38 @@ fn returns_layout(function: Entity<'_>) -> Result<Layout, String> {
         return Err(format!("payload[{unexplained}] is read but not stored"));
     }
     Ok(Layout::Fields(fields))
+}
+
+/// Enum value domains for an SHCI wrapper's enum parameters and output
+/// pointer-to-enum parameters, matched against the extracted layouts.
+fn command_enum_domains(
+    function: Entity<'_>,
+    params: &Layout,
+    returns: &Layout,
+) -> Result<Vec<(String, bool, Domain)>> {
+    let mut domains = Vec::new();
+    for param in function.get_arguments().unwrap_or_default() {
+        let (Some(name), Some(ty)) = (param.get_name(), param.get_type()) else {
+            continue;
+        };
+        if let Some(decl) = enum_decl(ty) {
+            if params
+                .fields()
+                .is_some_and(|fields| fields.iter().any(|field| field.name == name))
+            {
+                domains.push((name, false, enum_domain(decl)?));
+            }
+        } else if ty.get_canonical_type().get_kind() == TypeKind::Pointer
+            && let Some(decl) = ty.get_pointee_type().and_then(enum_decl)
+        {
+            let field_name = name.strip_prefix("p_").unwrap_or(&name);
+            if returns
+                .fields()
+                .is_some_and(|fields| fields.iter().any(|field| field.name == field_name))
+            {
+                domains.push((field_name.to_owned(), true, enum_domain(decl)?));
+            }
+        }
+    }
+    Ok(domains)
 }

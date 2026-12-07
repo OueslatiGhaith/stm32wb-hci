@@ -208,7 +208,7 @@ fn expand_on(bundled: &'static Bundled, input: &Input) -> syn::Result<TokenStrea
             }
         }
     }
-    let documented = documented_groups(catalog, groups);
+    let documented = documented_groups(catalog, groups, false);
     let cfg = Some(cfg::attr(&cfg::targets(catalog, targets)));
 
     let fields = &input.fields.fields;

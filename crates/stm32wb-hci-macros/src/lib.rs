@@ -733,6 +733,20 @@ pub fn check_statuses(input: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Check that a type stands for exactly the SHCI command status codes
+/// `SHCI_CmdStatus_t` defines in `shci.h` on every STM32WB release.
+///
+/// ```ignore
+/// check_shci_statuses!(ShciStatus);
+/// ```
+#[proc_macro]
+pub fn check_shci_statuses(input: TokenStream) -> TokenStream {
+    let ty = syn::parse_macro_input!(input as syn::Type);
+    status::expand_shci(ty)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 fn error(message: &str) -> TokenStream {
     let message = format!("stm32wb-hci-macros: {message}");
     quote::quote_spanned!(Span::call_site() => ::core::compile_error!(#message);).into()

@@ -403,6 +403,7 @@ pub(crate) struct DocumentedGroup {
 pub(crate) fn documented_groups(
     catalog: &Catalog,
     groups: Vec<(Documents, Targets<'_>)>,
+    system: bool,
 ) -> Vec<DocumentedGroup> {
     let all_profiles = profile_set(groups.iter().flat_map(|(_, targets)| targets));
     groups
@@ -413,9 +414,14 @@ pub(crate) fn documented_groups(
                 catalog.platform.package().replace("Cube", ""),
                 profile_runs(catalog, &targets, &all_profiles)
             );
+            let cfg = if system {
+                cfg::releases(catalog, targets.iter().map(|(r, _)| *r))
+            } else {
+                cfg::targets(catalog, targets)
+            };
             DocumentedGroup {
                 documents,
-                cfg: Some(cfg::targets(catalog, targets)),
+                cfg: Some(cfg),
                 releases,
             }
         })

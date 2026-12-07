@@ -13,13 +13,183 @@
 //! System commands and events are available on STM32WB for any `fw_*`
 //! release, without requiring a BLE `stack-*` profile.
 
-use stm32wb_hci_macros::{system_command, system_event, system_events};
+use stm32wb_hci_macros::{check_shci_statuses, system_command, system_event, system_events};
+
+use crate::wire::OrUnknown;
+use crate::wire_values;
+
+wire_values! {
+    /// Status code returned by an SHCI command (`SHCI_CmdStatus_t`).
+    pub enum ShciStatus: u8 {
+        /// Command succeeded.
+        Success = 0x00,
+        /// Unknown SHCI command.
+        UnknownCommand = 0x01,
+        /// Memory capacity exceeded.
+        MemoryCapacityExceeded = 0x07,
+        /// Unsupported feature.
+        UnsupportedFeature = 0x11,
+        /// Invalid HCI command parameters.
+        InvalidHciCommandParams = 0x12,
+        /// Invalid parameters (CubeWB releases before 1.13.0).
+        InvalidParams = 0x42,
+        /// Invalid parameters (CubeWB releases from 1.13.0).
+        InvalidParamsV2 = 0x92,
+        /// FUS command not supported.
+        FusCommandNotSupported = 0xFF,
+    }
+}
+
+check_shci_statuses!(ShciStatus);
+
+wire_values! {
+    /// Error code reported by [`FusGetState`] (`SHCI_FUS_GetState_ErrorCode_t`).
+    pub enum FusErrorCode: u8 {
+        /// No error.
+        NoError = 0x00,
+        /// Firmware image not found.
+        ImgNotFound = 0x01,
+        /// Firmware image corrupt.
+        ImgCorrupt = 0x02,
+        /// Firmware image not authentic.
+        ImgNotAuthentic = 0x03,
+        /// Not enough space for the firmware image.
+        ImgNotEnoughSpace = 0x04,
+        /// Image operation aborted by the user.
+        ImageUsrAbort = 0x05,
+        /// Flash erase error during image operation.
+        ImageErsError = 0x06,
+        /// Flash write error during image operation.
+        ImageWrtError = 0x07,
+        /// ST authentication tag not found.
+        AuthTagStNotFound = 0x08,
+        /// Customer authentication tag not found.
+        AuthTagCustNotFound = 0x09,
+        /// Authentication key is locked.
+        AuthKeyLocked = 0x0A,
+        /// Firmware rollback prevented.
+        FwRollbackError = 0x11,
+        /// FUS is busy, from 1.25.0.
+        #[cfg(wb_since_1_25_0)]
+        Busy = 0x12,
+        /// Customer key storage operation not allowed, from 1.25.0.
+        #[cfg(wb_since_1_25_0)]
+        CksOperationNotAllowed = 0x13,
+        /// Invalid option bytes, from 1.25.0.
+        #[cfg(wb_since_1_25_0)]
+        InvalidOb = 0xF8,
+        /// Invalid argument, from 1.25.0.
+        #[cfg(wb_since_1_25_0)]
+        InvalidArgument = 0xF9,
+        /// USB interface obsolete, from 1.25.0.
+        #[cfg(wb_since_1_25_0)]
+        UsbObsolete = 0xFA,
+        /// Critical failure, from 1.25.0.
+        #[cfg(wb_since_1_25_0)]
+        CriticalFailure = 0xFB,
+        /// Operation forbidden, from 1.25.0.
+        #[cfg(wb_since_1_25_0)]
+        Forbidden = 0xFC,
+        /// FUS is not running (the wireless stack is running).
+        StateNotRunning = 0xFE,
+        /// Unknown error.
+        Unknown = 0xFF,
+    }
+}
+
+wire_values! {
+    /// Flash erase window state for [`FlashEraseActivity`] (`SHCI_EraseActivity_t`).
+    pub enum EraseActivity: u8 {
+        /// Flash erase activity ended.
+        Off = 0x00,
+        /// Flash erase activity started.
+        On = 0x01,
+    }
+}
+
+wire_values! {
+    /// Active wireless stack in concurrent operation (`SHCI_C2_CONCURRENT_Mode_Param_t`).
+    pub enum ConcurrentMode: u8 {
+        /// Enable BLE.
+        Ble = 0x00,
+        /// Enable Thread.
+        Thread = 0x01,
+        /// Enable Zigbee.
+        Zigbee = 0x02,
+        /// Enable 802.15.4 MAC.
+        Mac = 0x03,
+    }
+}
+
+wire_values! {
+    /// Wireless stack selector for flash NVM and radio low-power commands (`SHCI_C2_FLASH_Ip_t`).
+    pub enum FlashIp: u8 {
+        /// BLE stack.
+        Ble = 0x00,
+        /// Thread stack.
+        Thread = 0x01,
+        /// Zigbee stack.
+        Zigbee = 0x02,
+    }
+}
+
+wire_values! {
+    /// Flash access arbitration source (`SHCI_C2_SET_FLASH_ACTIVITY_CONTROL_Source_t`).
+    pub enum FlashActivityControl: u8 {
+        /// Arbitrate flash access using PES.
+        Pes = 0x00,
+        /// Arbitrate flash access using hardware semaphore 7.
+        Sem7 = 0x01,
+    }
+}
+
+wire_values! {
+    /// System clock transition requested by [`SetSystemClock`] (`SHCI_C2_SET_SYSTEM_CLOCK_Cmd_Param_t`).
+    pub enum SystemClock: u8 {
+        /// Switch from HSE to PLL.
+        HseToPll = 0x00,
+        /// Switch from PLL to HSE, keeping PLL on.
+        PllOnToHse = 0x01,
+        /// Switch from PLL to HSE, turning PLL off.
+        PllOffToHse = 0x02,
+    }
+}
+
+wire_values! {
+    /// Firmware reported as running by [`ReadyEvent`] (`SHCI_SysEvt_Ready_Rsp_t`).
+    pub enum ReadyResponse: u8 {
+        /// Wireless stack firmware is running.
+        WirelessFwRunning = 0x00,
+        /// Firmware upgrade service (FUS) is running.
+        FusFwRunning = 0x01,
+        /// NVM backup is running, from 1.24.0.
+        #[cfg(wb_since_1_24_0)]
+        NvmBackupRunning = 0x10,
+        /// NVM restore is running, from 1.24.0.
+        #[cfg(wb_since_1_24_0)]
+        NvmRestoreRunning = 0x11,
+    }
+}
+
+wire_values! {
+    /// System error code reported by [`ErrorNotifEvent`] (`SCHI_SystemErrCode_t`).
+    pub enum SystemError: u8 {
+        /// BLE initialization error.
+        BleInit = 0x00,
+        /// Fatal error in the 802.15.4 LLD driver.
+        ThreadLldFatalError = 0x7D,
+        /// Unknown Thread command sent by CPU1.
+        ThreadUnknownCmd = 0x7E,
+        /// Unknown Zigbee command sent by CPU1.
+        ZigbeeUnknownCmd = 0xC8,
+    }
+}
 
 system_command! {
     /// Read the state of the firmware upgrade service (FUS), which also
     /// starts it if the wireless stack is running.
     SHCI_C2_FUS_GetState => FusGetState {} -> FusState {
-        error_code: u8,
+        error_code: OrUnknown<FusErrorCode>,
     }
 }
 
@@ -213,39 +383,37 @@ system_command! {
 }
 
 system_command! {
-    /// Signal that flash erasing starts (`erase_activity` 1) or ends (0), so
-    /// the radio can avoid it.
+    /// Signal that flash erasing starts or ends, so the radio can avoid it.
     SHCI_C2_FLASH_EraseActivity => FlashEraseActivity {
-        erase_activity: u8,
+        erase_activity: EraseActivity,
     }
 }
 
 system_command! {
-    /// Select the active stack mode in concurrent operation (`mode`: 0 BLE,
-    /// 1 Thread, 2 Zigbee, 3 802.15.4 MAC).
+    /// Select the active stack mode in concurrent operation.
     SHCI_C2_CONCURRENT_SetMode => ConcurrentSetMode {
-        mode: u8,
+        mode: ConcurrentMode,
     }
 }
 
 system_command! {
     /// Write the NVM data of the stack `ip` to flash.
     SHCI_C2_FLASH_StoreData => FlashStoreData {
-        ip: u8,
+        ip: FlashIp,
     }
 }
 
 system_command! {
     /// Erase the NVM data of the stack `ip` from flash.
     SHCI_C2_FLASH_EraseData => FlashEraseData {
-        ip: u8,
+        ip: FlashIp,
     }
 }
 
 system_command! {
     /// Allow or forbid the radio of the stack `ip` to enter low power mode.
     SHCI_C2_RADIO_AllowLowPower => RadioAllowLowPower {
-        ip: u8,
+        ip: FlashIp,
         flag_radio_low_power_on: u8,
     }
 }
@@ -288,7 +456,7 @@ system_command! {
     /// Select whether radio activity or the wireless CPU's semaphore
     /// arbitrates flash access.
     SHCI_C2_SetFlashActivityControl => SetFlashActivityControl {
-        source: u8,
+        source: FlashActivityControl,
     }
 }
 
@@ -338,23 +506,21 @@ system_command! {
 system_command! {
     /// Switch the system clock source of the wireless CPU.
     SHCI_C2_SetSystemClock => SetSystemClock {
-        clock_sel: u8,
+        clock_sel: SystemClock,
     }
 }
 
 system_event! {
-    /// The wireless CPU has started, running the firmware `sysevt_ready_rsp`
-    /// names: 0x00 the wireless stack, 0x01 the firmware upgrade service,
-    /// 0x10 or 0x11 an NVM backup or restore.
+    /// The wireless CPU has started, reporting which firmware is running.
     SHCI_SUB_EVT_CODE_READY => ReadyEvent {
-        sysevt_ready_rsp: u8,
+        sysevt_ready_rsp: OrUnknown<ReadyResponse>,
     }
 }
 
 system_event! {
     /// The wireless CPU reports an error it cannot recover from.
     SHCI_SUB_EVT_ERROR_NOTIF => ErrorNotifEvent {
-        error_code: u8,
+        error_code: OrUnknown<SystemError>,
     }
 }
 
@@ -444,13 +610,16 @@ mod tests {
         assert_eq!(encode(&FusGetState::new()).1, 0);
         let state =
             <FusGetState as SystemCommand>::Return::from_hci_bytes_complete(&[0x03]).unwrap();
-        assert_eq!(state.error_code, 3);
+        assert_eq!(state.error_code, OrUnknown::Known(FusErrorCode::ImgNotAuthentic));
+        let unknown =
+            <FusGetState as SystemCommand>::Return::from_hci_bytes_complete(&[0x55]).unwrap();
+        assert_eq!(unknown.error_code, OrUnknown::Unknown(0x55));
 
         let (bytes, len) = encode(&ExtpaConfig::new(0x4800_0000, 0x0010, 1, 0));
         assert_eq!(ExtpaConfig::OPCODE, 0xFC72);
         assert_eq!(bytes[..len], [0, 0, 0, 0x48, 0x10, 0, 1, 0]);
 
-        let (bytes, len) = encode(&RadioAllowLowPower::new(1, 0));
+        let (bytes, len) = encode(&RadioAllowLowPower::new(FlashIp::Thread, 0));
         assert_eq!(bytes[..len], [1, 0]);
 
         assert_eq!(ThreadInit::OPCODE, 0xFC67);
@@ -462,9 +631,17 @@ mod tests {
         assert_eq!(Mac802154DeInit::OPCODE, 0xFC78);
         assert_eq!(encode(&Mac802154DeInit::new()).1, 0);
 
-        let (bytes, len) = encode(&ConcurrentSetMode::new(1));
+        let (bytes, len) = encode(&ConcurrentSetMode::new(ConcurrentMode::Thread));
         assert_eq!(ConcurrentSetMode::OPCODE, 0xFC6A);
         assert_eq!(bytes[..len], [1]);
+
+        let (bytes, len) = encode(&FlashEraseActivity::new(EraseActivity::On));
+        assert_eq!(bytes[..len], [1]);
+        let (bytes, len) = encode(&SetFlashActivityControl::new(FlashActivityControl::Sem7));
+        assert_eq!(bytes[..len], [1]);
+        assert_eq!(ShciStatus::try_from(0x00), Ok(ShciStatus::Success));
+        assert_eq!(ShciStatus::try_from(0xFF), Ok(ShciStatus::FusCommandNotSupported));
+        assert!(ShciStatus::try_from(0x02).is_err());
 
         assert_eq!(ConcurrentGetNextBleEvtTime::OPCODE, 0xFC76);
         assert_eq!(encode(&ConcurrentGetNextBleEvtTime::new()).1, 0);
@@ -604,14 +781,26 @@ mod tests {
         assert_eq!(
             ShciEvent::from_system_params(&params),
             Some(Ok(ShciEvent::Ready(ReadyEvent {
-                sysevt_ready_rsp: 1
+                sysevt_ready_rsp: OrUnknown::Known(ReadyResponse::FusFwRunning),
             })))
         );
         assert_eq!(
             ReadyEvent::from_system_params(&params),
             Some(Ok(ReadyEvent {
-                sysevt_ready_rsp: 1
+                sysevt_ready_rsp: OrUnknown::Known(ReadyResponse::FusFwRunning),
             }))
+        );
+        assert_eq!(
+            ShciEvent::from_system_params(&[0x01, 0x92, 0xC8]),
+            Some(Ok(ShciEvent::ErrorNotif(ErrorNotifEvent {
+                error_code: OrUnknown::Known(SystemError::ZigbeeUnknownCmd),
+            })))
+        );
+        assert_eq!(
+            ShciEvent::from_system_params(&[0x01, 0x92, 0x42]),
+            Some(Ok(ShciEvent::ErrorNotif(ErrorNotifEvent {
+                error_code: OrUnknown::Unknown(0x42),
+            })))
         );
 
         let params = [0x02, 0x92, 0x00, 0x00, 0x03, 0x20, 0x00, 0x10, 0x00, 0x00];

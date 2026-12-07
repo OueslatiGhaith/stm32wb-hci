@@ -267,7 +267,8 @@ impl<'a> Event<'a> {
                     cfg::targets(&bundled.catalog, targets)
                 });
                 variant.bearers = bearer_groups(&bundled.catalog, groups);
-                variant.documented = documented_groups(&bundled.catalog, documented);
+                variant.documented =
+                    documented_groups(&bundled.catalog, documented, channel == Channel::System);
                 variant
             })
             .collect())
