@@ -233,7 +233,14 @@ mod tests {
             tokens.contains("pub struct SHCI_SUB_EVT_CODE_READY ;"),
             "{tokens}"
         );
-        assert!(!tokens.contains("SHCI_SUB_EVT_THREAD"), "{tokens}");
+        assert!(
+            tokens.contains("pub struct SHCI_SUB_EVT_THREAD_NVM_RAM_UPDATE ;"),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains("pub struct SHCI_SUB_EVT_CODE_CONCURRENT_802154_EVT ;"),
+            "{tokens}"
+        );
         assert!(
             tokens.contains("declared :: < aci_gatt_notification_complete_event > ()"),
             "{tokens}"

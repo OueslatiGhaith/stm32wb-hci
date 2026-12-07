@@ -498,7 +498,11 @@ mod tests {
             "{error}"
         );
         assert!(error.contains("SHCI_SUB_EVT_NVM_END_ERASE"), "{error}");
-        assert!(!error.contains("SHCI_SUB_EVT_THREAD"), "{error}");
+        assert!(error.contains("SHCI_SUB_EVT_THREAD_NVM_RAM_UPDATE"), "{error}");
+        assert!(
+            error.contains("SHCI_SUB_EVT_CODE_CONCURRENT_802154_EVT"),
+            "{error}"
+        );
 
         let error = expand_on(
             "pub enum ShciEvent<'a> {

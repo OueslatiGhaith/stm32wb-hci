@@ -346,6 +346,10 @@ fn value_range_and_name(ty: &FieldType) -> Option<(i64, i64, String)> {
             let (min, max) = scalar_range(*scalar);
             (min, max, format!("{} element", scalar.name()))
         }
+        FieldType::Trailing { .. } => {
+            let (min, max) = scalar_range(Scalar::U8);
+            (min, max, "u8 element".to_owned())
+        }
         _ => return None,
     };
     // Headers document some unsigned members, such as a transmit power in

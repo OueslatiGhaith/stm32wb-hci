@@ -973,9 +973,9 @@ fn call(
                 param_bytes.insert(field.name.as_str(), bytes);
                 continue;
             }
-            FieldType::Optional(_) => {
+            FieldType::Optional(_) | FieldType::Trailing { .. } => {
                 return Err(error(format!(
-                    "optional parameter `{}` has no direct C ABI representation",
+                    "parameter `{}` has no direct C ABI representation",
                     field.name
                 )));
             }
@@ -1048,7 +1048,7 @@ fn call(
                 puts.push(quote!(let #len = d::count(#count, #capacity)?;));
                 puts.push(put_elements(&out, element, return_structs, quote!(#len))?);
             }
-            FieldType::Union { .. } | FieldType::Optional(_) => {
+            FieldType::Union { .. } | FieldType::Optional(_) | FieldType::Trailing { .. } => {
                 return Err(error(format!(
                     "unsupported return parameter `{}` in direct call",
                     field.name

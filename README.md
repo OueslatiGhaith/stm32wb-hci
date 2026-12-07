@@ -23,8 +23,8 @@ stm32wb-hci = { version = "0.22", default-features = false, features = ["fw_1_25
 
 The binaries combining BLE with Thread, Zigbee or the 802.15.4 MAC (`stm32wb5x_BLE_Thread_*`,
 `stm32wb5x_BLE_Zigbee_*`, `stm32wb5x_BLE_Mac_802_15_4_fw.bin`) carry the full BLE stack, as ST's
-release notes state: select `stack-full` for them. This crate covers only their BLE side and the
-system commands common to every binary, not the Thread, Zigbee or 802.15.4 commands.
+release notes state: select `stack-full` for their BLE side alongside `stm32wb_hci::shci`, which
+declares every SHCI command and event for the selected release.
 
 ### STM32WBA
 

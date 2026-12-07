@@ -1286,6 +1286,19 @@ mod tests {
         assert!(tokens.contains("type Return = FusState"), "{tokens}");
         assert!(!tokens.contains("cmd !"), "{tokens}");
 
+        // Trailing byte slices carry their length in the HCI header without a count field.
+        let tokens = expand_system(
+            "SHCI_C2_LLDTESTS_Init => LldTestsInit { #[wire(name = \"p_param\")] param: &'a [u8] }",
+        )
+        .unwrap();
+        assert!(tokens.contains("writer . write_all (self . param)"), "{tokens}");
+        assert!(tokens.contains("capacity : 255usize"), "{tokens}");
+        let error = expand_system(
+            "SHCI_C2_LLDTESTS_Init => LldTestsInit { #[wire(name = \"p_param\")] param: u8 }",
+        )
+        .unwrap_err();
+        assert!(error.contains("&'a [u8]"), "{error}");
+
         let error = expand_system("aci_hal_tone_stop => HalToneStop {}").unwrap_err();
         assert!(error.contains("is not an ST system command"), "{error}");
         let error = expand_str("SHCI_C2_Reinit => Reinit {}").unwrap_err();

@@ -47,10 +47,12 @@ Direct_Address: [u8; 6]                                     fixed array
 Local_Name: [u8; Local_Name_Length] (capacity 242)          counted by an earlier member
 Adv_Set: [Adv_Set_t; Number_of_Sets] (capacity 84)          counted structures
 Service_UUID: union(Service_UUID_Type) { 1 => 2, 2 => 16 }  width selected by an earlier member
+p_param: [u8] (capacity 255)                                trailing bytes (length from HCI header)
 ```
 
 Optional members, written `fw_src_add: u32 (optional)`, end a layout: each is
-sent only if every earlier one is.
+sent only if every earlier one is. A trailing byte slice (`[u8] (capacity N)`)
+also ends a layout, carrying bytes whose length is the rest of the payload.
 
 ## Documented values
 

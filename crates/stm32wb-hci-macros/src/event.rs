@@ -630,11 +630,15 @@ mod tests {
         let error =
             expand_on("aci_warning_event => HalWarningEvent {}", Channel::System).unwrap_err();
         assert!(error.contains("is not an ST system event"), "{error}");
-        let error = expand_on(
-            "SHCI_SUB_EVT_THREAD_NVM_RAM_UPDATE => ThreadNvmRamUpdateEvent {}",
+        let tokens = expand_on(
+            "SHCI_SUB_EVT_THREAD_NVM_RAM_UPDATE => ThreadNvmRamUpdateEvent {
+                 start_address: u32,
+                 size: u32,
+             }",
             Channel::System,
         )
-        .unwrap_err();
-        assert!(error.contains("is excluded"), "{error}");
+        .unwrap();
+        assert!(tokens.contains("wire :: SystemEvent"), "{tokens}");
+        assert!(tokens.contains("const CODE : u16 = 37379u16"), "{tokens}");
     }
 }

@@ -10,13 +10,15 @@
 //! Adv_Set: [Adv_Set_t; Number_of_Sets] (capacity 63)
 //! Service_UUID: union(Service_UUID_Type) { 1 => 2, 2 => 16 }
 //! fw_src_add: u32 (optional)
+//! p_param: [u8] (capacity 255)
 //! ```
 //!
 //! A counted field's element count is the value of the named earlier field.
 //! A union's width is selected by the value of the named earlier field; `_`
 //! marks the width used for every other selector value. Optional members end
 //! the layout: each is sent only if every earlier one is, so the parameters
-//! stop at the first one omitted.
+//! stop at the first one omitted. A trailing byte slice also ends the layout,
+//! carrying up to `capacity` bytes whose length is the rest of the payload.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -149,6 +151,11 @@ pub enum FieldType {
     },
     /// An integer the sender may omit, together with every later member.
     Optional(Scalar),
+    /// Trailing bytes whose length is the rest of the payload rather than an
+    /// earlier member, up to `capacity` bytes.
+    Trailing {
+        capacity: u16,
+    },
 }
 
 #[derive(
@@ -188,6 +195,7 @@ impl fmt::Display for Field {
                 )
             }
             FieldType::Optional(scalar) => write!(f, "{} (optional)", scalar.name()),
+            FieldType::Trailing { capacity } => write!(f, "[u8] (capacity {capacity})"),
         }
     }
 }
@@ -323,7 +331,14 @@ fn envelope(fields: &[Field], structs: &Structs) -> Result<Envelope, Error> {
     let mut max = 0usize;
     let mut earlier: BTreeMap<&str, &FieldType> = BTreeMap::new();
     let mut optional: Option<&str> = None;
+    let mut trailing: Option<&str> = None;
     for field in fields {
+        if let Some(trailing) = trailing {
+            return Err(Error::invalid(format!(
+                "{} follows the trailing member {trailing}, which must end the layout",
+                field.name
+            )));
+        }
         if let Some(optional) = optional
             && !matches!(field.ty, FieldType::Optional(_))
         {
@@ -377,6 +392,10 @@ fn envelope(fields: &[Field], structs: &Structs) -> Result<Envelope, Error> {
                 optional = Some(&field.name);
                 (0, scalar.width().into())
             }
+            FieldType::Trailing { capacity } => {
+                trailing = Some(&field.name);
+                (0, usize::from(*capacity))
+            }
         };
         if earlier.insert(&field.name, &field.ty).is_some() {
             return Err(Error::invalid(format!("duplicate field {}", field.name)));
@@ -414,16 +433,28 @@ fn field(input: &mut &str) -> ModalResult<Field> {
     .parse_next(input)
 }
 
-/// `[element; len]`, or `[element; count] (capacity n)`.
+/// `[element; len]`, `[element; count] (capacity n)`, or `[u8] (capacity n)`.
 fn array(input: &mut &str) -> ModalResult<FieldType> {
     punct("[").parse_next(input)?;
-    let (element, count) = cut_err(terminated(
-        separated_pair(element, punct(";"), word),
-        punct("]"),
-    ))
-    .parse_next(input)?;
+    let elem = cut_err(element).parse_next(input)?;
+    if opt(punct(";")).parse_next(input)?.is_none() {
+        if elem != Element::Scalar(Scalar::U8) {
+            return cut_err(punct(";"))
+                .map(|_| unreachable!())
+                .parse_next(input);
+        }
+        cut_err(punct("]")).parse_next(input)?;
+        let capacity = cut_err(delimited(
+            (punct("("), punct("capacity")),
+            integer,
+            punct(")"),
+        ))
+        .parse_next(input)?;
+        return Ok(FieldType::Trailing { capacity });
+    }
+    let count = cut_err(terminated(word, punct("]"))).parse_next(input)?;
     if let Ok(len) = count.parse() {
-        return Ok(FieldType::Array { element, len });
+        return Ok(FieldType::Array { element: elem, len });
     }
     let capacity = cut_err(delimited(
         (punct("("), punct("capacity")),
@@ -432,7 +463,7 @@ fn array(input: &mut &str) -> ModalResult<FieldType> {
     ))
     .parse_next(input)?;
     Ok(FieldType::Counted {
-        element,
+        element: elem,
         count: count.to_owned(),
         capacity,
     })
@@ -539,6 +570,10 @@ mod tests {
             field("fw_src_add: u32 (optional)").ty,
             FieldType::Optional(Scalar::U32)
         );
+        assert_eq!(
+            field("p_param: [u8] (capacity 255)").ty,
+            FieldType::Trailing { capacity: 255 }
+        );
     }
 
     #[test]
@@ -548,6 +583,8 @@ mod tests {
             "Status: u8 trailing",
             "Data: [u8; Len]",
             "Data: [u8; Len] (capacity x)",
+            "Data: [u8]",
+            "Data: [u16] (capacity 4)",
             "1st: u8",
             "Uuid: union(Type) { }",
             "Entry: Adv_Set_t (optional)",
@@ -597,6 +634,25 @@ mod tests {
             field("Data: [u8; Len] (capacity 4)"),
         ]);
         assert!(counted_by_optional.envelope(&structs).is_err());
+
+        let trailing = Layout::Fields(vec![
+            field("Mode: u8"),
+            field("p_param: [u8] (capacity 255)"),
+        ]);
+        assert_eq!(
+            trailing.envelope(&structs).unwrap(),
+            Some(Envelope { min: 1, max: 256 })
+        );
+        let after_trailing = Layout::Fields(vec![
+            field("p_param: [u8] (capacity 255)"),
+            field("Mode: u8"),
+        ]);
+        assert!(after_trailing.envelope(&structs).is_err());
+        let trailing_after_optional = Layout::Fields(vec![
+            field("Source: u32 (optional)"),
+            field("p_param: [u8] (capacity 255)"),
+        ]);
+        assert!(trailing_after_optional.envelope(&structs).is_err());
 
         assert_eq!(
             Layout::Unresolved("pointer field".into())
