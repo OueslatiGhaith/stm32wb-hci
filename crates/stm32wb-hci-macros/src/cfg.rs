@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use stm32wb_catalog::{Catalog, Platform, Profile, ReleaseRange, Version};
+use stm32wb_catalog::{Catalog, CommandScope, Platform, Profile, ReleaseRange, Version};
 
 /// The `#[cfg]` predicate of every target across `platforms` whose stack
 /// implements the command `c_name`.
@@ -15,9 +15,9 @@ pub fn command_available(c_name: &syn::Ident, platforms: &[Platform]) -> syn::Re
     for &platform in platforms {
         let bundled = stm32wb_catalog::bundled(platform)
             .map_err(|failure| error(format!("the bundled catalog is invalid: {failure}")))?;
-        if bundled.catalog.command_named(&name).is_none() {
+        let Some(command) = bundled.catalog.command_named(&name) else {
             continue;
-        }
+        };
         let segments = bundled
             .command_segments(&name)
             .map_err(|failure| error(failure.to_string()))?;
@@ -27,7 +27,12 @@ pub fn command_available(c_name: &syn::Ident, platforms: &[Platform]) -> syn::Re
             .map(|segment| (segment.releases, segment.profiles))
             .collect();
         if !active.is_empty() {
-            predicates.push(targets(&bundled.catalog, active));
+            let predicate = if command.scope == CommandScope::System {
+                releases(&bundled.catalog, active.into_iter().map(|(r, _)| r))
+            } else {
+                targets(&bundled.catalog, active)
+            };
+            predicates.push(predicate);
         }
     }
     match predicates.as_slice() {
@@ -47,8 +52,8 @@ pub fn command_available(c_name: &syn::Ident, platforms: &[Platform]) -> syn::Re
 }
 
 /// The predicate enabling an item on every `(release, profile)` pair of the
-/// catalog's platform the segments cover: the platform's feature when they
-/// cover every target.
+/// catalog's platform the segments cover. On STM32WB, BLE items covering every
+/// target still require `_ble` so a release-only build exposes SHCI without BLE.
 pub fn targets<'a>(
     catalog: &Catalog,
     segments: impl IntoIterator<Item = (ReleaseRange, &'a [Profile])>,
@@ -63,7 +68,10 @@ pub fn targets<'a>(
         .collect::<BTreeSet<_>>();
     if covered.len() == catalog.targets().count() {
         let feature = catalog.platform.feature();
-        return quote!(feature = #feature);
+        return match catalog.platform {
+            Platform::Stm32wb => quote!(all(feature = #feature, feature = "_ble")),
+            Platform::Stm32wba => quote!(feature = #feature),
+        };
     }
     let alternatives = segments.iter().map(|(releases, profiles)| {
         let releases = releases_in(catalog, *releases)
@@ -77,6 +85,26 @@ pub fn targets<'a>(
         }
     });
     quote!(any(#(#alternatives),*))
+}
+
+/// The predicate enabling a system (SHCI) item on every release of the
+/// catalog's platform the ranges cover, without requiring any BLE stack profile.
+pub fn releases(
+    catalog: &Catalog,
+    ranges: impl IntoIterator<Item = ReleaseRange>,
+) -> TokenStream {
+    let covered = ranges
+        .into_iter()
+        .flat_map(|range| releases_in(catalog, range))
+        .collect::<BTreeSet<_>>();
+    if covered.len() == catalog.versions().count() {
+        let feature = catalog.platform.feature();
+        return quote!(feature = #feature);
+    }
+    let releases = covered
+        .into_iter()
+        .map(|release| catalog.platform.release_feature(release));
+    quote!(any(#(feature = #releases),*))
 }
 
 /// `#[cfg(predicate)]`.

@@ -383,7 +383,12 @@ fn expand_on_platform(
         if borrows(&variant.ty, &input.lifetime) {
             borrowing.extend(targets.iter().copied());
         }
-        variants.push((index, latest, cfg::targets(catalog, targets)));
+        let variant_cfg = if channel == Channel::System {
+            cfg::releases(catalog, targets.iter().map(|(r, _)| *r))
+        } else {
+            cfg::targets(catalog, targets)
+        };
+        variants.push((index, latest, variant_cfg));
     }
 
     // Most Core events are bt-hci's, so the Core enum lists only those this
@@ -419,6 +424,8 @@ fn expand_on_platform(
         variants,
         borrowing: if borrowing.is_empty() {
             quote!(any())
+        } else if channel == Channel::System {
+            cfg::releases(catalog, borrowing.iter().map(|(r, _)| *r))
         } else {
             cfg::targets(catalog, borrowing)
         },

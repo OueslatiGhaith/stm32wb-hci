@@ -9,6 +9,9 @@
 //! Each event implements [`SystemEvent`](crate::wire::SystemEvent), and
 //! [`ShciEvent`] decodes any of them from the payload of a system event
 //! packet, which starts with the sub-event code.
+//!
+//! System commands and events are available on STM32WB for any `fw_*`
+//! release, without requiring a BLE `stack-*` profile.
 
 use stm32wb_hci_macros::{system_command, system_event, system_events};
 

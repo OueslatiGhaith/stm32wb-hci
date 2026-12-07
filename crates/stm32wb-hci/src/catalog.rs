@@ -2,15 +2,15 @@
 //! the selected target supports.
 //!
 //! Every vendor command and event the selected target's wireless binary
-//! implements must be declared in [`crate::aci`], every system command and
+//! implements must be declared in `aci`, every system command and
 //! event in `shci` on STM32WB, and every Bluetooth Core command and event in
-//! [`crate::standard`]; a missing one fails to compile here, naming it.
+//! `standard`; a missing one fails to compile here, naming it.
 
 /// A bt-hci command the selected target's wireless binary implements, with
 /// the opcode, completion, and parameter layout the catalog lists for it.
 ///
-/// Implemented by every vendor command [`crate::aci`] declares, and by the
-/// bt-hci standard commands [`crate::standard`] checks against the catalog,
+/// Implemented by every vendor command `aci` declares, and by the
+/// bt-hci standard commands `standard` checks against the catalog,
 /// on the targets whose binary implements them. A transport can bound its
 /// commands with it to reject, at compile time, a command the binary would
 /// answer with Unknown HCI Command.

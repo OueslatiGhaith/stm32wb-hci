@@ -555,7 +555,11 @@ impl<'a> Command<'a> {
                             returns,
                         );
                     }
-                    variant.cfg = Some(cfg::targets(&bundled.catalog, targets));
+                    variant.cfg = Some(if channel == Channel::System {
+                        cfg::releases(&bundled.catalog, targets.iter().map(|(r, _)| *r))
+                    } else {
+                        cfg::targets(&bundled.catalog, targets)
+                    });
                     variant.bearers = bearer_groups(&bundled.catalog, groups);
                     variant.documented = documented_groups(&bundled.catalog, documented);
                     variant.return_documented =
@@ -643,8 +647,10 @@ mod tests {
         assert!(tokens.contains("WIDTH == 2usize"), "{tokens}");
         assert!(
             tokens.matches("# [cfg (").count()
-                == tokens.matches("# [cfg (feature = \"_stm32wb\")]").count(),
-            "available on every STM32WB target: {tokens}"
+                == tokens
+                    .matches("# [cfg (all (feature = \"_stm32wb\" , feature = \"_ble\"))]")
+                    .count(),
+            "available on every STM32WB BLE target: {tokens}"
         );
         assert!(tokens.contains("pub radio_activity_mask : u16"), "{tokens}");
         assert!(
@@ -1284,7 +1290,19 @@ mod tests {
         assert!(tokens.contains("SystemCommand for FusGetState"), "{tokens}");
         assert!(tokens.contains("const OPCODE : u16 = 64594u16"), "{tokens}");
         assert!(tokens.contains("type Return = FusState"), "{tokens}");
+        assert!(
+            tokens.matches("# [cfg (").count()
+                == tokens.matches("# [cfg (feature = \"_stm32wb\")]").count(),
+            "system commands do not require a BLE stack profile: {tokens}"
+        );
         assert!(!tokens.contains("cmd !"), "{tokens}");
+
+        // Release-limited system commands gate on releases alone, without any stack-*.
+        let tokens =
+            expand_system("SHCI_C2_SetSystemClock => SetSystemClock { clock_sel: u8 }").unwrap();
+        assert!(tokens.contains("feature = \"fw_1_17_3\""), "{tokens}");
+        assert!(!tokens.contains("stack-"), "{tokens}");
+        assert!(!tokens.contains("_ble"), "{tokens}");
 
         // Trailing byte slices carry their length in the HCI header without a count field.
         let tokens = expand_system(

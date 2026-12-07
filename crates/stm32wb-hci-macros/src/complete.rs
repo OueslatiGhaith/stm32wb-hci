@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use stm32wb_catalog::{Bundled, CommandScope, Error, EventScope, Platform};
+use stm32wb_catalog::{Bundled, Catalog, CommandScope, Error, EventScope, Platform};
 
 use crate::cfg;
 use crate::parse::Targets;
@@ -57,13 +57,29 @@ pub(crate) fn entries<'a>(
     Ok(entries)
 }
 
+fn is_system(catalog: &Catalog, kind: Kind, name: &str) -> bool {
+    match kind {
+        Kind::Command => catalog
+            .command_named(name)
+            .is_some_and(|command| command.scope == CommandScope::System),
+        Kind::Event => catalog
+            .event_named(name)
+            .is_some_and(|event| event.scope == EventScope::System),
+    }
+}
+
 /// Mark the entries the declaration of `name` covers as declared.
 pub(crate) fn declared(bundled: &Bundled, kind: Kind, name: &str) -> Result<TokenStream, Error> {
     Ok(entries(bundled, kind, name)?
         .into_iter()
         .map(|(entry, targets)| {
             let marker = format_ident!("{entry}");
-            let cfg = cfg::attr(&cfg::targets(&bundled.catalog, targets));
+            let predicate = if is_system(&bundled.catalog, kind, entry) {
+                cfg::releases(&bundled.catalog, targets.into_iter().map(|(r, _)| r))
+            } else {
+                cfg::targets(&bundled.catalog, targets)
+            };
+            let cfg = cfg::attr(&predicate);
             quote! {
                 #cfg
                 impl ::stm32wb_hci::catalog::Declared for ::stm32wb_hci::catalog::#marker {}
@@ -156,7 +172,11 @@ fn platform_checks(bundled: &Bundled) -> Result<(Vec<&str>, TokenStream), Error>
 
     let checks = required.iter().map(|(entry, (kind, targets))| {
         let marker = format_ident!("{entry}");
-        let predicate = cfg::targets(catalog, targets.iter().copied());
+        let predicate = if is_system(catalog, *kind, entry) {
+            cfg::releases(catalog, targets.iter().map(|(r, _)| *r))
+        } else {
+            cfg::targets(catalog, targets.iter().copied())
+        };
         let cfg = cfg::attr(&predicate);
         let doc = match kind {
             Kind::Command => {

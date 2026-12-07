@@ -76,8 +76,10 @@ pub(crate) fn on_platform(platform: Platform, error: syn::Error) -> syn::Error {
 }
 
 /// Require exactly one release feature (`fw_*` for STM32WB, `wba_*` for
-/// STM32WBA) and exactly one `stack-*` feature (a BLE stack profile), both of
-/// the same platform, and a profile the release has.
+/// STM32WBA) and at most one `stack-*` feature (a BLE stack profile), both of
+/// the same platform, and a profile the release has. STM32WBA has no system
+/// channel and therefore requires a `stack-wba-*` feature; STM32WB may omit
+/// `stack-*` to build only `shci` (for non-BLE coprocessor binaries).
 ///
 /// The features themselves are declared in `stm32wb-hci`'s manifest, which a
 /// test keeps in sync with the catalogs; each also enables its platform's
@@ -132,7 +134,7 @@ pub fn check_target(input: TokenStream) -> TokenStream {
         ))
     );
     let profile_message = format!(
-        "enable exactly one stack-* feature, naming the BLE stack profile ({})",
+        "enable at most one stack-* feature, naming the BLE stack profile ({})",
         listed(&|catalog| format!(
             "for {}: {}",
             catalog.platform.package(),
@@ -145,9 +147,27 @@ pub fn check_target(input: TokenStream) -> TokenStream {
                 .join(", ")
         ))
     );
+    let wba_profiles = Platform::Stm32wba
+        .profiles()
+        .iter()
+        .map(|profile| profile.feature_name())
+        .collect::<Vec<_>>();
+    let wba_profile_message = format!(
+        "STM32CubeWBA has no system channel; enable one stack-wba-* feature ({})",
+        Platform::Stm32wba
+            .profiles()
+            .iter()
+            .map(|profile| profile.name())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
     let platform_message = "the release and stack-* features must name the same platform";
     let release_error = exactly_one(&releases, &release_message);
-    let profile_error = exactly_one(&profiles, &profile_message);
+    let profile_error = at_most_one(&profiles, &profile_message);
+    let wba_profile_error = quote! {
+        #[cfg(all(feature = "_stm32wba", not(any(#(feature = #wba_profiles),*))))]
+        ::core::compile_error!(#wba_profile_message);
+    };
     let platform_error = exactly_one(&platforms, platform_message);
     let missing_errors = catalogs.iter().flat_map(|catalog| {
         catalog.versions().filter_map(move |release| {
@@ -179,7 +199,20 @@ pub fn check_target(input: TokenStream) -> TokenStream {
             })
         })
     });
-    quote!(#release_error #profile_error #platform_error #(#missing_errors)*).into()
+    quote!(#release_error #profile_error #wba_profile_error #platform_error #(#missing_errors)*).into()
+}
+
+/// A `compile_error!` unless at most one of `features` is enabled.
+fn at_most_one(features: &[String], message: &str) -> TokenStream2 {
+    let pairs = features.iter().enumerate().flat_map(|(index, first)| {
+        features[index + 1..]
+            .iter()
+            .map(move |second| quote!(all(feature = #first, feature = #second)))
+    });
+    quote! {
+        #[cfg(any(#(#pairs),*))]
+        ::core::compile_error!(#message);
+    }
 }
 
 /// A `compile_error!` unless exactly one of `features` is enabled, raised

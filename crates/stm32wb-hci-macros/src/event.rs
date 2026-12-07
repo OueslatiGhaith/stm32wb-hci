@@ -261,7 +261,11 @@ impl<'a> Event<'a> {
                 for payload in &history {
                     record_history_names(&mut variant.names, variant.facts.payload, payload);
                 }
-                variant.cfg = Some(cfg::targets(&bundled.catalog, targets));
+                variant.cfg = Some(if channel == Channel::System {
+                    cfg::releases(&bundled.catalog, targets.iter().map(|(r, _)| *r))
+                } else {
+                    cfg::targets(&bundled.catalog, targets)
+                });
                 variant.bearers = bearer_groups(&bundled.catalog, groups);
                 variant.documented = documented_groups(&bundled.catalog, documented);
                 variant
@@ -640,5 +644,10 @@ mod tests {
         .unwrap();
         assert!(tokens.contains("wire :: SystemEvent"), "{tokens}");
         assert!(tokens.contains("const CODE : u16 = 37379u16"), "{tokens}");
+        assert!(
+            tokens.matches("# [cfg (").count()
+                == tokens.matches("# [cfg (feature = \"_stm32wb\")]").count(),
+            "system events do not require a BLE stack profile: {tokens}"
+        );
     }
 }
