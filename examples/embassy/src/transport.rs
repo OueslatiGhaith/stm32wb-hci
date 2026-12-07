@@ -25,8 +25,8 @@ use embassy_sync::{
     signal::Signal,
     waitqueue::AtomicWaker,
 };
-use stm32wb_hci::shci::ShciEvent;
-use stm32wb_hci::wire::SystemCommand;
+use stm32wb_hci::shci::{ReadyResponse, ShciEvent, ShciStatus};
+use stm32wb_hci::wire::{OrUnknown, SystemCommand};
 
 const TL_PACKET_HEADER_SIZE: usize = mem::size_of::<LinkedListNode>();
 const TL_EVT_HEADER_SIZE: usize = 3;
@@ -120,10 +120,10 @@ impl<'a> Sys<'a> {
         Self { cmd, evt }
     }
 
-    pub async fn read_ready(&mut self) -> Result<SysEventReady, ()> {
+    pub async fn read_ready(&mut self) -> Result<OrUnknown<ReadyResponse>, ()> {
         let event = self.read().await;
         match ShciEvent::from_system_params(event.payload()) {
-            Some(Ok(ShciEvent::Ready(ready))) => ready.sysevt_ready_rsp.try_into(),
+            Some(Ok(ShciEvent::Ready(ready))) => Ok(ready.sysevt_ready_rsp),
             _ => Err(()),
         }
     }
@@ -145,7 +145,7 @@ impl<'a> Sys<'a> {
 
         let (status, rest_len) =
             unsafe { read_sys_cc_payload(SYS_CMD_BUF.as_ptr(), &mut payload) }?;
-        if status != SysCommandStatus::Success {
+        if status != ShciStatus::Success {
             return Err(SysError::Status(status));
         }
         C::Return::from_hci_bytes_complete(&payload[..rest_len]).map_err(|_| SysError::Decode)
@@ -654,46 +654,10 @@ impl<'a> EventMemoryManager for MemoryManager<'a> {
     }
 }
 
-#[derive(Clone, Copy, defmt::Format)]
-#[allow(clippy::enum_variant_names)]
-pub enum SysEventReady {
-    WirelessFwRunning = 0x00,
-    FusFwRunning = 0x01,
-    NvmBackupRunning = 0x10,
-    NvmRestoreRunning = 0x11,
-}
-
-impl TryFrom<u8> for SysEventReady {
-    type Error = ();
-
-    fn try_from(v: u8) -> Result<Self, Self::Error> {
-        match v {
-            0x00 => Ok(Self::WirelessFwRunning),
-            0x01 => Ok(Self::FusFwRunning),
-            0x10 => Ok(Self::NvmBackupRunning),
-            0x11 => Ok(Self::NvmRestoreRunning),
-            _ => Err(()),
-        }
-    }
-}
-
-#[allow(dead_code)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub enum SysCommandStatus {
-    Success = 0x00,
-    UnknownCommand = 0x01,
-    MemoryCapacityExceeded = 0x07,
-    UnsupportedFeature = 0x11,
-    InvalidHciCommandParams = 0x12,
-    InvalidParams = 0x42,
-    InvalidParamsV2 = 0x92,
-    FusCommandNotSupported = 0xFF,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub enum SysError {
     Encode,
-    Status(SysCommandStatus),
+    Status(ShciStatus),
     UnknownStatus(u8),
     Decode,
 }
@@ -701,7 +665,7 @@ pub enum SysError {
 unsafe fn read_sys_cc_payload(
     cmd_buf: *const CmdPacket,
     out: &mut [u8; 255],
-) -> Result<(SysCommandStatus, usize), SysError> {
+) -> Result<(ShciStatus, usize), SysError> {
     let p_cmd_serial = (cmd_buf as *const u8).add(mem::size_of::<LinkedListNode>());
     let p_evt_payload = p_cmd_serial.add(mem::size_of::<EvtStub>());
 
@@ -713,8 +677,7 @@ unsafe fn read_sys_cc_payload(
     }
     let cc_evt = ptr::read_unaligned(p_evt_payload as *const CcEvt);
     let raw_status = cc_evt.payload[0];
-    let status = SysCommandStatus::try_from(raw_status)
-        .map_err(|()| SysError::UnknownStatus(raw_status))?;
+    let status = ShciStatus::try_from(raw_status).map_err(|_| SysError::UnknownStatus(raw_status))?;
     let rest_len = payload_len - mem::size_of::<CcEvt>();
     ptr::copy_nonoverlapping(
         p_evt_payload.add(mem::size_of::<CcEvt>()),
@@ -722,24 +685,6 @@ unsafe fn read_sys_cc_payload(
         rest_len,
     );
     Ok((status, rest_len))
-}
-
-impl TryFrom<u8> for SysCommandStatus {
-    type Error = ();
-
-    fn try_from(v: u8) -> Result<Self, Self::Error> {
-        match v {
-            0x00 => Ok(Self::Success),
-            0x01 => Ok(Self::UnknownCommand),
-            0x07 => Ok(Self::MemoryCapacityExceeded),
-            0x11 => Ok(Self::UnsupportedFeature),
-            0x12 => Ok(Self::InvalidHciCommandParams),
-            0x42 => Ok(Self::InvalidParams),
-            0x92 => Ok(Self::InvalidParamsV2),
-            0xFF => Ok(Self::FusCommandNotSupported),
-            _ => Err(()),
-        }
-    }
 }
 
 #[repr(u8)]
