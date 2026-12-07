@@ -12861,7 +12861,7 @@ releases = "1.15.0..=1.25.0"
 completion = "command-complete"
 params = []
 returns = [
-    "Status: u8",
+    "state: u8",
     "error_code: u8",
 ]
 

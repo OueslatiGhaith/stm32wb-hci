@@ -74,6 +74,18 @@ params = [
     "IV: union(KeyType) { 3 => 12, _ => 0 }",
 ]
 
+# System commands whose return layout differs from what shci.c reads.
+
+[[annotations]]
+command = "SHCI_C2_FUS_GetState"
+override = true
+source = "shci.h and AN5185: SHCI_C2_FUS_GetState returns the FUS state in payload[0] and an error code in payload[1] only when state is 0xFF (FUS_STATE_VALUE_ERROR); when the wireless stack receives FUS_GET_STATE it replies with a 1-byte 0xFF (SHCI_FUS_CMD_NOT_SUPPORTED) and no payload[1]"
+reason = "shci.c reads payload[1] unconditionally, but the error code byte may be absent in a 1-byte Command Complete response"
+returns = [
+    "state: u8",
+    "error_code: u8 (optional)",
+]
+
 # BLE commands whose generated wrapper omits an unused trailing field.
 
 [[annotations]]

@@ -979,7 +979,15 @@ fn returns_layout(function: Entity<'_>) -> Result<Layout, String> {
         }
     }
 
-    let mut fields = vec![Field::new("Status", FieldType::Scalar(Scalar::U8))];
+    let first_name = match function
+        .get_result_type()
+        .map(|ty| ty.get_display_name())
+        .as_deref()
+    {
+        Some(CMD_STATUS) => "Status",
+        _ => "state",
+    };
+    let mut fields = vec![Field::new(first_name, FieldType::Scalar(Scalar::U8))];
     let mut next = 1;
     for (index, (name, scalar)) in stored {
         if index != next {
