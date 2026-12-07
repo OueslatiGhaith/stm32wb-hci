@@ -69,7 +69,7 @@ fn profile_features_match_the_catalogs() {
         for profile in platform.profiles() {
             assert_eq!(
                 enabled(&features, &profile.feature_name()),
-                [platform.feature()],
+                [platform.feature(), "_ble"],
                 "{profile}"
             );
         }
@@ -82,6 +82,7 @@ fn platform_features_enable_nothing() {
     for platform in Platform::ALL {
         assert!(enabled(&features, platform.feature()).is_empty());
     }
+    assert!(enabled(&features, "_ble").is_empty());
 }
 
 #[test]

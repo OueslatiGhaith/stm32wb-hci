@@ -585,6 +585,28 @@ pub(crate) fn plan<'a>(
                         width: scalar.width(),
                     });
                 }
+                FieldType::Trailing { .. } if side != Side::Params => {
+                    return unsupported("a trailing byte slice");
+                }
+                FieldType::Trailing { capacity } => {
+                    let Some(Some(ty)) = slice_element(&field.ty) else {
+                        return Err(syn::Error::new(
+                            field.ty.span(),
+                            format!("`{member}` holds up to {capacity} bytes; declare it as `&'a [u8]`"),
+                        ));
+                    };
+                    if !is_u8(ty) {
+                        return Err(syn::Error::new(
+                            field.ty.span(),
+                            format!("`{member}` holds up to {capacity} bytes; declare it as `&'a [u8]`"),
+                        ));
+                    }
+                    return Ok(Slot::Elements {
+                        field,
+                        capacity: *capacity,
+                        element: ElementType::Byte,
+                    });
+                }
                 FieldType::Union { selector, variants } => {
                     return Ok(Slot::Union {
                         field,

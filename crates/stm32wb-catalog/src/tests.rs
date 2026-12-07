@@ -992,7 +992,12 @@ fn bundled_system_commands_keep_their_history() {
     assert!(
         segments
             .iter()
-            .all(|segment| segment.entry.excluded.is_some())
+            .all(|segment| segment.entry.excluded.is_none())
+    );
+    let segments = bundled.command_segments("SHCI_C2_LLDTESTS_Init").unwrap();
+    assert_eq!(
+        segments[0].entry.params.fields.unwrap(),
+        [Field::new("p_param", FieldType::Trailing { capacity: 255 })]
     );
     let segments = bundled.command_segments("SHCI_C2_FUS_GetState").unwrap();
     let returns = segments[0].entry.returns.unwrap().fields.unwrap();

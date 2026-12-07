@@ -10,8 +10,8 @@
 //! [`ShciEvent`] decodes any of them from the payload of a system event
 //! packet, which starts with the sub-event code.
 //!
-//! The catalog rules out the commands and events for Thread, Zigbee,
-//! 802.15.4, and the LLD test binaries.
+//! System commands and events are available on STM32WB for any `fw_*`
+//! release, without requiring a BLE `stack-*` profile.
 
 use stm32wb_hci_macros::{system_command, system_event, system_events};
 
@@ -195,6 +195,11 @@ system_command! {
 }
 
 system_command! {
+    /// Start the OpenThread stack on the wireless CPU.
+    SHCI_C2_THREAD_Init => ThreadInit {}
+}
+
+system_command! {
     /// Configure the wireless CPU's debug GPIOs and traces, given the
     /// addresses and sizes of the configuration tables.
     SHCI_C2_DEBUG_Init => DebugInit {
@@ -212,6 +217,14 @@ system_command! {
     /// the radio can avoid it.
     SHCI_C2_FLASH_EraseActivity => FlashEraseActivity {
         erase_activity: u8,
+    }
+}
+
+system_command! {
+    /// Select the active stack mode in concurrent operation (`mode`: 0 BLE,
+    /// 1 Thread, 2 Zigbee, 3 802.15.4 MAC).
+    SHCI_C2_CONCURRENT_SetMode => ConcurrentSetMode {
+        mode: u8,
     }
 }
 
@@ -238,8 +251,27 @@ system_command! {
 }
 
 system_command! {
+    /// Start the IEEE 802.15.4 MAC layer on the wireless CPU.
+    SHCI_C2_MAC_802_15_4_Init => Mac802154Init {}
+}
+
+system_command! {
     /// Restart the wireless stack without resetting the device.
     SHCI_C2_Reinit => Reinit {}
+}
+
+system_command! {
+    /// Start the Zigbee stack on the wireless CPU.
+    SHCI_C2_ZIGBEE_Init => ZigbeeInit {}
+}
+
+system_command! {
+    /// Start the LLD tests CLI on the wireless CPU, passing up to 255
+    /// parameter bytes.
+    SHCI_C2_LLDTESTS_Init => LldTestsInit {
+        #[wire(name = "p_param")]
+        param: &'a [u8],
+    }
 }
 
 system_command! {
@@ -261,6 +293,15 @@ system_command! {
 }
 
 system_command! {
+    /// Start the BLE LLD stack on the wireless CPU, passing up to 255
+    /// parameter bytes.
+    SHCI_C2_BLE_LLD_Init => BleLldInit {
+        #[wire(name = "p_param")]
+        param: &'a [u8],
+    }
+}
+
+system_command! {
     /// Configure the wireless CPU: its options, the system events it reports,
     /// and the addresses of the stacks' NVM data in RAM.
     SHCI_C2_Config => Config {
@@ -273,6 +314,25 @@ system_command! {
         revision_id: u16,
         device_id: u16,
     }
+}
+
+system_command! {
+    /// Read the relative time until the next BLE radio event, for concurrent
+    /// 802.15.4 scheduling.
+    SHCI_C2_CONCURRENT_GetNextBleEvtTime => ConcurrentGetNextBleEvtTime {} -> NextBleEvtTime {
+        relative_time: u32,
+    }
+}
+
+system_command! {
+    /// Arm a one-shot [`Concurrent802154Event`] notification for the next
+    /// 802.15.4 radio event.
+    SHCI_C2_CONCURRENT_EnableNext_802154_EvtNotification => ConcurrentEnableNext802154EvtNotification {}
+}
+
+system_command! {
+    /// Deinitialize the IEEE 802.15.4 layer before entering Standby mode.
+    SHCI_C2_802_15_4_DeInit => Mac802154DeInit {}
 }
 
 system_command! {
@@ -308,6 +368,15 @@ system_event! {
 }
 
 system_event! {
+    /// The OpenThread stack updated the NVM data it keeps in SRAM, from
+    /// `start_address` over `size` bytes.
+    SHCI_SUB_EVT_THREAD_NVM_RAM_UPDATE => ThreadNvmRamUpdateEvent {
+        start_address: u32,
+        size: u32,
+    }
+}
+
+system_event! {
     /// The wireless CPU is about to write `number_of_words` words to flash.
     SHCI_SUB_EVT_NVM_START_WRITE => NvmStartWriteEvent {
         number_of_words: u32,
@@ -331,6 +400,12 @@ system_event! {
     SHCI_SUB_EVT_NVM_END_ERASE => NvmEndEraseEvent {}
 }
 
+system_event! {
+    /// One-shot notification for the next 802.15.4 radio event, armed by
+    /// [`ConcurrentEnableNext802154EvtNotification`].
+    SHCI_SUB_EVT_CODE_CONCURRENT_802154_EVT => Concurrent802154Event {}
+}
+
 system_events! {
     /// Every ST system event the selected target emits. Decode one from the
     /// payload of a system event packet with
@@ -339,10 +414,12 @@ system_events! {
         SHCI_SUB_EVT_CODE_READY => Ready(ReadyEvent),
         SHCI_SUB_EVT_ERROR_NOTIF => ErrorNotif(ErrorNotifEvent),
         SHCI_SUB_EVT_BLE_NVM_RAM_UPDATE => BleNvmRamUpdate(BleNvmRamUpdateEvent),
+        SHCI_SUB_EVT_THREAD_NVM_RAM_UPDATE => ThreadNvmRamUpdate(ThreadNvmRamUpdateEvent),
         SHCI_SUB_EVT_NVM_START_WRITE => NvmStartWrite(NvmStartWriteEvent),
         SHCI_SUB_EVT_NVM_END_WRITE => NvmEndWrite(NvmEndWriteEvent),
         SHCI_SUB_EVT_NVM_START_ERASE => NvmStartErase(NvmStartEraseEvent),
         SHCI_SUB_EVT_NVM_END_ERASE => NvmEndErase(NvmEndEraseEvent),
+        SHCI_SUB_EVT_CODE_CONCURRENT_802154_EVT => Concurrent802154(Concurrent802154Event),
     }
 }
 
@@ -375,6 +452,42 @@ mod tests {
 
         let (bytes, len) = encode(&RadioAllowLowPower::new(1, 0));
         assert_eq!(bytes[..len], [1, 0]);
+
+        assert_eq!(ThreadInit::OPCODE, 0xFC67);
+        assert_eq!(encode(&ThreadInit::new()).1, 0);
+        assert_eq!(Mac802154Init::OPCODE, 0xFC6E);
+        assert_eq!(encode(&Mac802154Init::new()).1, 0);
+        assert_eq!(ZigbeeInit::OPCODE, 0xFC70);
+        assert_eq!(encode(&ZigbeeInit::new()).1, 0);
+        assert_eq!(Mac802154DeInit::OPCODE, 0xFC78);
+        assert_eq!(encode(&Mac802154DeInit::new()).1, 0);
+
+        let (bytes, len) = encode(&ConcurrentSetMode::new(1));
+        assert_eq!(ConcurrentSetMode::OPCODE, 0xFC6A);
+        assert_eq!(bytes[..len], [1]);
+
+        assert_eq!(ConcurrentGetNextBleEvtTime::OPCODE, 0xFC76);
+        assert_eq!(encode(&ConcurrentGetNextBleEvtTime::new()).1, 0);
+        let next = <ConcurrentGetNextBleEvtTime as SystemCommand>::Return::from_hci_bytes_complete(
+            &0x0102_0304u32.to_le_bytes(),
+        )
+        .unwrap();
+        assert_eq!(next.relative_time, 0x0102_0304);
+
+        assert_eq!(ConcurrentEnableNext802154EvtNotification::OPCODE, 0xFC77);
+        assert_eq!(encode(&ConcurrentEnableNext802154EvtNotification::new()).1, 0);
+
+        let lld = LldTestsInit::try_new(&[0x95, 0x04, 0, 0, 0x01, 0x20, 0, 0]).unwrap();
+        assert_eq!(LldTestsInit::OPCODE, 0xFC71);
+        let (bytes, len) = encode(&lld);
+        assert_eq!(bytes[..len], [0x95, 0x04, 0, 0, 0x01, 0x20, 0, 0]);
+        assert!(LldTestsInit::try_new(&[0; 256]).is_err());
+
+        let ble_lld = BleLldInit::try_new(&[1, 2, 3, 4]).unwrap();
+        assert_eq!(BleLldInit::OPCODE, 0xFC74);
+        let (bytes, len) = encode(&ble_lld);
+        assert_eq!(bytes[..len], [1, 2, 3, 4]);
+        assert!(BleLldInit::try_new(&[0; 256]).is_err());
     }
 
     #[test]
@@ -512,8 +625,21 @@ mod tests {
             ShciEvent::from_system_params(&[0x05, 0x92]),
             Some(Ok(ShciEvent::NvmEndWrite(NvmEndWriteEvent {})))
         );
-        // Thread's NVM update is outside this crate.
-        assert!(ShciEvent::from_system_params(&[0x03, 0x92, 0, 0, 0, 0, 0, 0, 0, 0]).is_none());
+        let params = [0x03, 0x92, 0x00, 0x40, 0x03, 0x20, 0x00, 0x08, 0x00, 0x00];
+        assert_eq!(
+            ShciEvent::from_system_params(&params),
+            Some(Ok(ShciEvent::ThreadNvmRamUpdate(
+                ThreadNvmRamUpdateEvent {
+                    start_address: 0x2003_4000,
+                    size: 0x0800,
+                }
+            )))
+        );
+        assert_eq!(
+            ShciEvent::from_system_params(&[0x08, 0x92]),
+            Some(Ok(ShciEvent::Concurrent802154(Concurrent802154Event {})))
+        );
+        assert!(ShciEvent::from_system_params(&[0x09, 0x92]).is_none());
         assert!(
             ShciEvent::from_system_params(&[0x00, 0x92])
                 .unwrap()

@@ -40,6 +40,13 @@ jobs:
             cargo test --lib --no-default-features --features "$features"
             echo "::endgroup::"
           done
+      - name: Test SHCI-only STM32WB builds (no BLE stack profile)
+        run: |
+          for features in fw_1_15_0 fw_1_17_3 fw_1_24_0 fw_1_25_0; do
+            echo "::group::$features"
+            cargo test --lib --no-default-features --features "$features"
+            echo "::endgroup::"
+          done
       - name: Test the direct calls of every distinct STM32WBA release and stack profile
         run: |
           for features in $(cargo run -q -p stm32wb-catalog-extract -- targets --platform stm32wba); do

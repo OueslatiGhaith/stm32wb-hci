@@ -11,7 +11,7 @@ ST's vendor (ACI) and system (SHCI) commands and events.
 
 Every command and event is checked at compile time against a catalog extracted from ST's
 [STM32CubeWB](https://github.com/STMicroelectronics/STM32CubeWB) sources, for the wireless binary
-running on CPU2. Select it with exactly one release feature and one stack profile feature:
+running on CPU2. Select it with one release feature and, when using BLE, one stack profile feature:
 
 ```toml
 stm32wb-hci = { version = "0.22", default-features = false, features = ["fw_1_25_0", "stack-full-extended"] }
@@ -21,10 +21,14 @@ stm32wb-hci = { version = "0.22", default-features = false, features = ["fw_1_25
 - `stack-full-extended`, `stack-full`, `stack-light`, `stack-hci-layer-extended`,
   `stack-hci-layer`, `stack-hci-adv-scan`: its BLE stack profile.
 
+Omitting the `stack-*` feature builds only the CPU2 system channel (`stm32wb_hci::shci`) and
+`stm32wb_hci::wire`, for non-BLE binaries (standalone Thread, Zigbee, 802.15.4 MAC, or LLD).
+`stm32wb_hci::shci` declares every SHCI command and event for the selected release, including
+FUS, BLE, Thread, Zigbee, 802.15.4, concurrent mode, and LLD.
+
 The binaries combining BLE with Thread, Zigbee or the 802.15.4 MAC (`stm32wb5x_BLE_Thread_*`,
 `stm32wb5x_BLE_Zigbee_*`, `stm32wb5x_BLE_Mac_802_15_4_fw.bin`) carry the full BLE stack, as ST's
-release notes state: select `stack-full` for them. This crate covers only their BLE side and the
-system commands common to every binary, not the Thread, Zigbee or 802.15.4 commands.
+release notes state: select `stack-full` for their BLE side alongside `stm32wb_hci::shci`.
 
 ### STM32WBA
 
