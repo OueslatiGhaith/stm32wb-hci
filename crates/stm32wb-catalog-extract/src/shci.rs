@@ -267,9 +267,382 @@ const SEND: &str = "shci_send";
 /// A pointer member of a parameter structure is an address the wireless CPU
 /// reads, 4 bytes on the Cortex-M4 the wrappers are compiled for (AAPCS32
 /// section 5.1.1), and is recorded as a `u32`.
+/// Parameter domains extracted from `shci.h` macros, anonymous enums, and
+/// field comments, keyed by `(command_name, member_name)`.
+pub type HeaderDomains = BTreeMap<(String, String), Domain>;
+
+/// Extract SHCI parameter domains from `shci.h` (both its clang AST and raw
+/// text for `#define` bitflags and values).
+pub fn header_domains(unit: &TranslationUnit<'_>, header: &str) -> Result<HeaderDomains> {
+    let mut domains = HeaderDomains::new();
+    define_domains(header, &mut domains)?;
+    anonymous_enum_domains(unit, &mut domains)?;
+    documented_shci_domains(unit, &mut domains)?;
+    Ok(domains)
+}
+
+fn parse_shift(expr: &str) -> Option<(u8, u8)> {
+    let inner = expr.strip_prefix('(')?.strip_suffix(')')?;
+    let (lhs, rhs) = inner.split_once("<<")?;
+    let lhs = lhs.trim().parse::<u8>().ok()?;
+    let rhs = rhs.trim().parse::<u8>().ok()?;
+    Some((lhs, rhs))
+}
+
+fn push_domain_item(
+    domains: &mut HeaderDomains,
+    command: &str,
+    member: &str,
+    kind: DomainKind,
+    item: DomainItem,
+) {
+    domains
+        .entry((command.to_owned(), member.to_owned()))
+        .or_insert_with(|| Domain {
+            kind,
+            items: Vec::new(),
+            unit_us: None,
+        })
+        .items
+        .push(item);
+}
+
+fn define_domains(header: &str, domains: &mut HeaderDomains) -> Result<()> {
+    let mut in_options_ext = false;
+    for line in header.lines() {
+        let trimmed = line.trim();
+        if trimmed.contains("Options extension") {
+            in_options_ext = true;
+            continue;
+        }
+        let mut words = trimmed.split_whitespace();
+        if words.next() != Some("#define") {
+            continue;
+        }
+        let Some(name) = words.next() else {
+            continue;
+        };
+        if !name.starts_with("SHCI_C2_BLE_INIT_OPTIONS_") {
+            in_options_ext = false;
+        }
+        let Some(value_str) = words.next() else {
+            continue;
+        };
+
+        if name.starts_with("SHCI_C2_BLE_INIT_OPTIONS_") {
+            let (bit, shift) = parse_shift(value_str)
+                .with_context(|| format!("cannot read {name} definition {trimmed:?}"))?;
+            match bit {
+                0 => {}
+                1 if in_options_ext => {
+                    if shift >= 8 {
+                        bail!("{name} bit {shift} exceeds u8 Options_extension");
+                    }
+                    let val = 1i64 << shift;
+                    push_domain_item(
+                        domains,
+                        "SHCI_C2_BLE_Init",
+                        "Options_extension",
+                        DomainKind::Flags,
+                        DomainItem {
+                            first: val,
+                            last: val,
+                            hex_digits: Some(2),
+                            label: Some(name.to_owned()),
+                        },
+                    );
+                }
+                1 if shift < 8 => {
+                    let val = 1i64 << shift;
+                    push_domain_item(
+                        domains,
+                        "SHCI_C2_BLE_Init",
+                        "Options",
+                        DomainKind::Flags,
+                        DomainItem {
+                            first: val,
+                            last: val,
+                            hex_digits: Some(2),
+                            label: Some(name.to_owned()),
+                        },
+                    );
+                }
+                // CubeWB 1.15.0 placed bits 8 and 9 under Options before Options_extension existed.
+                1 => {}
+                _ => bail!("unexpected bit value in {name}: {trimmed:?}"),
+            }
+        } else if name.starts_with("SHCI_C2_BLE_INIT_CFG_BLE_LS_") {
+            let (bit, shift) = parse_shift(value_str)
+                .with_context(|| format!("cannot read {name} definition {trimmed:?}"))?;
+            match bit {
+                0 => {}
+                1 if shift < 8 => {
+                    let val = 1i64 << shift;
+                    push_domain_item(
+                        domains,
+                        "SHCI_C2_BLE_Init",
+                        "LsSource",
+                        DomainKind::Flags,
+                        DomainItem {
+                            first: val,
+                            last: val,
+                            hex_digits: Some(2),
+                            label: Some(name.to_owned()),
+                        },
+                    );
+                }
+                _ => bail!("unexpected shift in {name}: {trimmed:?}"),
+            }
+        } else if name.starts_with("SHCI_C2_BLE_INIT_RX_MODEL_") {
+            let (val, shift) = parse_shift(value_str)
+                .with_context(|| format!("cannot read {name} definition {trimmed:?}"))?;
+            if shift != 0 {
+                bail!("unexpected shift in {name}: {trimmed:?}");
+            }
+            push_domain_item(
+                domains,
+                "SHCI_C2_BLE_Init",
+                "rx_model_config",
+                DomainKind::Values,
+                DomainItem {
+                    first: i64::from(val),
+                    last: i64::from(val),
+                    hex_digits: Some(2),
+                    label: Some(name.to_owned()),
+                },
+            );
+        } else if name.starts_with("SHCI_C2_BLE_INIT_BLE_CORE_") {
+            let val = value_str
+                .parse::<u8>()
+                .with_context(|| format!("cannot read {name} definition {trimmed:?}"))?;
+            push_domain_item(
+                domains,
+                "SHCI_C2_BLE_Init",
+                "ble_core_version",
+                DomainKind::Values,
+                DomainItem {
+                    first: i64::from(val),
+                    last: i64::from(val),
+                    hex_digits: None,
+                    label: Some(name.to_owned()),
+                },
+            );
+        } else if name.starts_with("SHCI_C2_CONFIG_CONFIG1_") {
+            let (bit, shift) = parse_shift(value_str)
+                .with_context(|| format!("cannot read {name} definition {trimmed:?}"))?;
+            match bit {
+                0 => {}
+                1 if shift < 8 => {
+                    let val = 1i64 << shift;
+                    push_domain_item(
+                        domains,
+                        "SHCI_C2_Config",
+                        "Config1",
+                        DomainKind::Flags,
+                        DomainItem {
+                            first: val,
+                            last: val,
+                            hex_digits: Some(2),
+                            label: Some(name.to_owned()),
+                        },
+                    );
+                }
+                _ => bail!("unexpected shift in {name}: {trimmed:?}"),
+            }
+        } else if name.starts_with("SHCI_C2_CONFIG_EVTMASK1_") {
+            let (bit, shift) = parse_shift(value_str)
+                .with_context(|| format!("cannot read {name} definition {trimmed:?}"))?;
+            match bit {
+                0 => {}
+                1 if shift < 8 => {
+                    let val = 1i64 << shift;
+                    push_domain_item(
+                        domains,
+                        "SHCI_C2_Config",
+                        "EvtMask1",
+                        DomainKind::Flags,
+                        DomainItem {
+                            first: val,
+                            last: val,
+                            hex_digits: Some(2),
+                            label: Some(name.to_owned()),
+                        },
+                    );
+                }
+                _ => bail!("unexpected shift in {name}: {trimmed:?}"),
+            }
+        }
+    }
+
+    for (command, member) in [
+        ("SHCI_C2_BLE_Init", "Options"),
+        ("SHCI_C2_BLE_Init", "LsSource"),
+        ("SHCI_C2_BLE_Init", "rx_model_config"),
+        ("SHCI_C2_BLE_Init", "ble_core_version"),
+        ("SHCI_C2_Config", "Config1"),
+        ("SHCI_C2_Config", "EvtMask1"),
+    ] {
+        if !domains.contains_key(&(command.to_owned(), member.to_owned())) {
+            bail!("shci.h defines no constants for {command}.{member}");
+        }
+    }
+    Ok(())
+}
+
+fn anonymous_enum_domains(unit: &TranslationUnit<'_>, domains: &mut HeaderDomains) -> Result<()> {
+    for entity in unit.get_entity().get_children() {
+        if entity.get_kind() != EntityKind::EnumDecl {
+            continue;
+        }
+        let has = |constant_name: &str| {
+            entity.get_children().into_iter().any(|child| {
+                child.get_kind() == EntityKind::EnumConstantDecl
+                    && child.get_name().as_deref() == Some(constant_name)
+            })
+        };
+        if has("EXT_PA_ENABLED_LOW") {
+            domains.insert(
+                ("SHCI_C2_ExtpaConfig".to_owned(), "gpio_polarity".to_owned()),
+                enum_domain(entity)?,
+            );
+        } else if has("EXT_PA_DISABLED") {
+            domains.insert(
+                ("SHCI_C2_ExtpaConfig".to_owned(), "gpio_status".to_owned()),
+                enum_domain(entity)?,
+            );
+        }
+    }
+    for member in ["gpio_polarity", "gpio_status"] {
+        if !domains.contains_key(&("SHCI_C2_ExtpaConfig".to_owned(), member.to_owned())) {
+            bail!("shci.h has no anonymous enum for SHCI_C2_ExtpaConfig.{member}");
+        }
+    }
+    Ok(())
+}
+
+fn parse_comment_values(comment: &str, value_first: bool) -> Vec<DomainItem> {
+    let mut items = Vec::new();
+    for line in comment.lines() {
+        let stripped = line.trim().trim_start_matches('*').trim();
+        let Some(rest) = stripped.strip_prefix("- ") else {
+            continue;
+        };
+        let Some((left, right)) = rest.split_once(':') else {
+            continue;
+        };
+        let (val_str, label) = if value_first {
+            (left.trim(), right.trim())
+        } else {
+            (right.trim(), left.trim())
+        };
+        let Ok(value) = val_str.parse::<i64>() else {
+            continue;
+        };
+        items.push(DomainItem {
+            first: value,
+            last: value,
+            hex_digits: None,
+            label: (!label.is_empty()).then(|| label.to_owned()),
+        });
+    }
+    items
+}
+
+fn documented_shci_domains(unit: &TranslationUnit<'_>, domains: &mut HeaderDomains) -> Result<()> {
+    let entities = unit.get_entity().get_children();
+    let ble_init_struct = entities
+        .iter()
+        .find(|entity| {
+            entity.get_kind() == EntityKind::TypedefDecl
+                && entity.get_name().as_deref() == Some("SHCI_C2_Ble_Init_Cmd_Param_t")
+        })
+        .and_then(|typedef| typedef.get_typedef_underlying_type())
+        .and_then(|ty| ty.get_canonical_type().get_declaration())
+        .filter(|decl| decl.get_kind() == EntityKind::StructDecl)
+        .context("shci.h does not declare SHCI_C2_Ble_Init_Cmd_Param_t")?;
+
+    let mut found_ext_pkt = false;
+    let mut found_sca = false;
+    let mut found_viterbi = false;
+    for field in ble_init_struct.get_children() {
+        if field.get_kind() != EntityKind::FieldDecl {
+            continue;
+        }
+        let Some(name) = field.get_name() else {
+            continue;
+        };
+        let Some(comment) = field.get_comment() else {
+            continue;
+        };
+        let (items, slot) = match name.as_str() {
+            "ExtendedPacketLengthEnable" => {
+                (parse_comment_values(&comment, false), &mut found_ext_pkt)
+            }
+            "MasterSca" | "CentralSca" => (parse_comment_values(&comment, false), &mut found_sca),
+            "ViterbiEnable" => (parse_comment_values(&comment, true), &mut found_viterbi),
+            _ => continue,
+        };
+        if items.is_empty() {
+            bail!("SHCI_C2_Ble_Init_Cmd_Param_t.{name} comment documents no values");
+        }
+        *slot = true;
+        domains.insert(
+            ("SHCI_C2_BLE_Init".to_owned(), name),
+            Domain {
+                kind: DomainKind::Values,
+                items,
+                unit_us: None,
+            },
+        );
+    }
+    if !(found_ext_pkt && found_sca && found_viterbi) {
+        bail!("shci.h did not document all expected SHCI_C2_Ble_Init_Cmd_Param_t value fields");
+    }
+
+    let radio_lp = entities
+        .iter()
+        .find(|entity| {
+            entity.get_kind() == EntityKind::FunctionDecl
+                && entity.get_name().as_deref() == Some("SHCI_C2_RADIO_AllowLowPower")
+        })
+        .and_then(|decl| decl.get_comment())
+        .context("shci.h does not document SHCI_C2_RADIO_AllowLowPower")?;
+    if !radio_lp.lines().any(|line| {
+        line.contains("FlagRadioLowPowerOn") && line.to_ascii_lowercase().contains("true or false")
+    }) {
+        bail!("SHCI_C2_RADIO_AllowLowPower does not document FlagRadioLowPowerOn as boolean");
+    }
+    domains.insert(
+        (
+            "SHCI_C2_RADIO_AllowLowPower".to_owned(),
+            "FlagRadioLowPowerOn".to_owned(),
+        ),
+        Domain {
+            kind: DomainKind::Values,
+            items: vec![
+                DomainItem {
+                    first: 0,
+                    last: 0,
+                    hex_digits: None,
+                    label: Some("false".to_owned()),
+                },
+                DomainItem {
+                    first: 1,
+                    last: 1,
+                    hex_digits: None,
+                    label: Some("true".to_owned()),
+                },
+            ],
+            unit_us: None,
+        },
+    );
+    Ok(())
+}
+
 pub fn commands(
     unit: &TranslationUnit<'_>,
     records: &BTreeMap<String, CRecord>,
+    header_domains: &HeaderDomains,
 ) -> Result<Vec<ExtractedCommand>> {
     let mut commands = Vec::new();
     for function in c::main_file_entities(unit) {
@@ -307,7 +680,18 @@ pub fn commands(
             },
         );
         let returns = returns_layout(function).unwrap_or_else(Layout::Unresolved);
-        let domains = command_enum_domains(function, &params, &returns)?;
+        let mut domains = command_enum_domains(function, &params, &returns)?;
+        if let Some(fields) = params.fields() {
+            for field in fields {
+                if let Some(domain) = header_domains.get(&(name.clone(), field.name.clone()))
+                    && !domains
+                        .iter()
+                        .any(|(member, returned, _)| !*returned && member == &field.name)
+                {
+                    domains.push((field.name.clone(), false, domain.clone()));
+                }
+            }
+        }
         commands.push(ExtractedCommand {
             scope: CommandScope::System,
             opcode,

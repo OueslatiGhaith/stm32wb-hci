@@ -263,15 +263,28 @@ pub fn extract(
     }
 
     let shci_dir = tree.path().join(&shci);
+    let shci_h_path = shci_dir.join("shci/shci.h");
+    let shci_h_bytes =
+        std::fs::read(&shci_h_path).with_context(|| format!("{} reading shci.h", tag.tag))?;
+    // ST occasionally ships Latin-1 comments; the protocol content is ASCII.
+    let shci_h_text = String::from_utf8(shci_h_bytes).unwrap_or_else(|error| {
+        error
+            .into_bytes()
+            .iter()
+            .map(|&byte| char::from(byte))
+            .collect()
+    });
     let unit = c::parse(
         index,
-        &shci_dir.join("shci/shci.h"),
+        &shci_h_path,
         shim,
         &[shci_dir.join("shci"), shci_dir.join("tl")],
     )?;
     let records = c::records(&unit);
     document_fields(&records, "shci.h")?;
     let shci_statuses = shci::statuses(&unit).with_context(|| format!("{} shci.h", tag.tag))?;
+    let shci_header_domains =
+        shci::header_domains(&unit, &shci_h_text).with_context(|| format!("{} shci.h", tag.tag))?;
     extracted_events
         .extend(shci::extract(&unit, &records).with_context(|| format!("{} shci.h", tag.tag))?);
 
@@ -283,8 +296,10 @@ pub fn extract(
     )?;
     let records = c::records(&unit);
     document_fields(&records, "shci.c")?;
-    extracted_commands
-        .extend(shci::commands(&unit, &records).with_context(|| format!("{} shci.c", tag.tag))?);
+    extracted_commands.extend(
+        shci::commands(&unit, &records, &shci_header_domains)
+            .with_context(|| format!("{} shci.c", tag.tag))?,
+    );
 
     // ST's generator counts every variable buffer with the member right
     // before it. Events rely on that rule; commands prove it wherever their
