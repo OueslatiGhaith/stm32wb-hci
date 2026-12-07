@@ -75,7 +75,7 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@v2
       - name: Install libclang
-        run: sudo apt-get update && sudo apt-get install --yes libclang-dev
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
       - run: cargo test -p stm32wb-catalog -p stm32wb-catalog-extract
       - name: Audit the catalog annotations
         run: cargo run -p stm32wb-catalog-extract -- audit
@@ -84,15 +84,35 @@ jobs:
 
   catalog-reproducible:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
+      - name: Check whether catalog or extractor changed
+        id: filter
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          changed="$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename')"
+          if printf '%s\n' "$changed" | grep -Eq '^(crates/stm32wb-catalog/|crates/stm32wb-catalog-extract/|\.github/workflows/ci\.yml|Cargo\.lock$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.filter.outputs.run != 'false'
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.filter.outputs.run != 'false'
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@v2
+        if: steps.filter.outputs.run != 'false'
       - name: Install libclang
-        run: sudo apt-get update && sudo apt-get install --yes libclang-dev
+        if: steps.filter.outputs.run != 'false'
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
       - name: Fetch STM32CubeWB tags without a worktree
+        if: steps.filter.outputs.run != 'false'
         run: |
           git clone --filter=blob:none --no-checkout https://github.com/STMicroelectronics/STM32CubeWB.git STM32CubeWB
           git -C STM32CubeWB fetch --tags --filter=blob:none
@@ -100,4 +120,5 @@ jobs:
           git clone --filter=blob:none --no-checkout https://github.com/STMicroelectronics/stm32-mw-wpan.git STM32CubeWB/Middlewares/ST/STM32_WPAN
           git -C STM32CubeWB/Middlewares/ST/STM32_WPAN fetch --tags --filter=blob:none
       - name: Re-extract the catalog from the tagged sources
-        run: cargo run -p stm32wb-catalog-extract -- check
+        if: steps.filter.outputs.run != 'false'
+        run: cargo run --release -p stm32wb-catalog-extract -- check
