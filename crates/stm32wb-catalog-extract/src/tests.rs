@@ -1303,6 +1303,7 @@ fn direct_signatures_read_exact_symbols_and_c_types() {
     let source = r#"
 typedef __PACKED_UNION { uint16_t Uuid_16; uint8_t Uuid_128[16]; } Service_UUID_t;
 typedef __PACKED_STRUCT { uint8_t Address_Type; uint8_t Address[6]; } Bonded_Device_Entry_t;
+typedef struct { uint16_t Interval; uint16_t Window; } Aligned_Param_t;
 tBleStatus ACI_GATT_ADD_SERVICE(
     uint8_t Service_UUID_Type,
     const Service_UUID_t* Service_UUID,
@@ -1316,6 +1317,7 @@ tBleStatus aci_gap_get_bonded_devices(
 );
 void bad_return(uint8_t A);
 tBleStatus bad_param(void* Raw);
+tBleStatus bad_aligned_record(const Aligned_Param_t* Param);
 "#;
     let signatures = with_fixture(source, |unit| {
         c::main_file_entities(unit)
@@ -1380,6 +1382,11 @@ tBleStatus bad_param(void* Raw);
             .unwrap_err()
             .to_string()
             .contains("unsupported direct C type")
+    );
+    let aligned_err = signatures["bad_aligned_record"].as_ref().unwrap_err();
+    assert!(
+        format!("{aligned_err:#}").contains("alignment"),
+        "expected alignment error, got: {aligned_err:#}"
     );
 }
 

@@ -322,7 +322,7 @@ pub(crate) fn expand_declared(
                 let buf = format_ident!("u{index}");
                 let arg = format_ident!("p{index}");
                 setup.push(quote! {
-                    let mut #buf = [const { ::core::mem::MaybeUninit::<u8>::uninit() }; #max_width];
+                    let mut #buf = [0u8; #max_width];
                     let #arg = d::encode_union(&p.#field_name, &mut #buf)?;
                 });
                 c_args.push(quote!(#arg));
@@ -954,6 +954,11 @@ fn call(
                     .get(selector.as_str())
                     .ok_or_else(|| error(format!("missing union selector `{selector}`")))?
                     .clone();
+                let max_width = variants
+                    .iter()
+                    .map(|variant| usize::from(variant.width))
+                    .max()
+                    .unwrap_or(0);
                 let mut arms = Vec::new();
                 let mut default = quote!(return Err(d::Error::Invalid));
                 for variant in variants {
@@ -963,13 +968,16 @@ fn call(
                         None => default = quote!(#width),
                     }
                 }
+                let union_buf = format_ident!("u{index}");
                 reads.push(quote! {
                     let #bytes: &[u8] = r.take(match #selector as u64 {
                         #(#arms)*
                         _ => #default,
                     })?;
+                    let mut #union_buf = [0u8; #max_width];
+                    #union_buf[..#bytes.len()].copy_from_slice(#bytes);
                 });
-                c_args.push(quote!(#bytes.as_ptr()));
+                c_args.push(quote!(#union_buf.as_ptr()));
                 param_bytes.insert(field.name.as_str(), bytes);
                 continue;
             }

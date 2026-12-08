@@ -120,16 +120,17 @@ pub mod __private {
         }
     }
 
-    /// Encode a union alternative into `buf`, returning a pointer to its
-    /// initialized wire bytes without zero-initializing the unused tail.
+    /// Encode a union alternative into `buf`, zeroing any unused tail bytes so
+    /// a C callee reading `sizeof(union)` never observes uninitialized memory.
     #[inline]
     pub fn encode_union<const N: usize, T: WriteHci>(
         value: &T,
-        buf: &mut [MaybeUninit<u8>; N],
+        buf: &mut [u8; N],
     ) -> Result<*const u8, Error> {
-        let mut writer = UninitWriter { buf, pos: 0 };
+        buf.fill(0);
+        let mut writer = &mut buf[..];
         value.write_hci(&mut writer).map_err(|_| Error::Invalid)?;
-        Ok(buf.as_ptr().cast::<u8>())
+        Ok(buf.as_ptr())
     }
 
     /// Encode `values` of wire width `width` into the prefix of `buf`,
@@ -313,7 +314,7 @@ pub mod __private {
 
         #[inline]
         pub fn put(&mut self, bytes: &[u8]) -> Result<(), Error> {
-            let end = self.len + bytes.len();
+            let end = self.len.checked_add(bytes.len()).ok_or(Error::Invalid)?;
             self.buf
                 .get_mut(self.len..end)
                 .ok_or(Error::Invalid)?
@@ -498,5 +499,28 @@ mod pawr_subevent {
             w.put(&[advertising_handle])?;
             w.finish()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::__private::{Writer, encode_union};
+    use super::Error;
+    use crate::wire::Uuid;
+
+    #[test]
+    fn encode_union_zeroes_unused_tail_bytes() {
+        let mut buf = [0xAAu8; 16];
+        let ptr = encode_union(&Uuid::Uuid16(0x180D), &mut buf).unwrap();
+        assert_eq!(ptr, buf.as_ptr());
+        assert_eq!(buf, [0x0D, 0x18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn writer_put_rejects_out_of_bounds_writes() {
+        let mut buf = [0u8; 2];
+        let mut w = Writer::new(&mut buf);
+        assert_eq!(w.put(&[1, 2]), Ok(()));
+        assert_eq!(w.put(&[3]), Err(Error::Invalid));
     }
 }
