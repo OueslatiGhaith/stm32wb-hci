@@ -809,7 +809,10 @@ mod tests {
         .unwrap();
         // One read_exact in `read_hci` and one in `read_hci_async`.
         assert_eq!(fixed_only.matches("read_exact").count(), 2, "{fixed_only}");
-        assert!(fixed_only.contains("filled += 8usize"), "{fixed_only}");
+        assert!(
+            fixed_only.contains("filled = filled . checked_add (8usize)"),
+            "{fixed_only}"
+        );
 
         let fixed_then_counted = expand_str(
             "aci_gatt_read_handle_value => GattReadHandleValue {
@@ -830,7 +833,7 @@ mod tests {
             "{fixed_then_counted}"
         );
         assert!(
-            fixed_then_counted.contains("filled += 4usize"),
+            fixed_then_counted.contains("filled = filled . checked_add (4usize)"),
             "{fixed_then_counted}"
         );
         assert!(
@@ -1091,10 +1094,8 @@ mod tests {
             tokens.contains("MAX_LEN : usize = 0 + 1usize + 245usize"),
             "{tokens}"
         );
-        assert!(
-            tokens.contains("usize :: from (__bonded_device_entry_count) * 7usize"),
-            "{tokens}"
-        );
+        assert!(tokens.contains("if __count > 35usize"), "{tokens}");
+        assert!(tokens.contains("__count . checked_mul (7usize)"), "{tokens}");
 
         let error = expand_err(
             "aci_gap_get_bonded_devices => GapGetBondedDevices {} -> GapBondedDevices {
@@ -1142,7 +1143,11 @@ mod tests {
         )
         .unwrap();
         assert!(
-            tokens.contains("type Params = HalWriteConfigDataParams < 'a > ;"),
+            tokens.contains("type Params = __HalWriteConfigDataEncodedParams < 'a > ;"),
+            "{tokens}"
+        );
+        assert!(
+            !tokens.contains("WriteHci for HalWriteConfigDataParams"),
             "{tokens}"
         );
         assert!(tokens.contains("pub offset : u8"), "{tokens}");

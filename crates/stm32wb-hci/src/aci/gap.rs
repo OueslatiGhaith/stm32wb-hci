@@ -1168,6 +1168,21 @@ mod tests {
         assert_eq!(req.io_capability, 0x04);
         assert!(GapPassKeyReqEvent::from_hci_bytes_complete(&[0x01, 0x08]).is_err());
     }
+
+    #[test]
+    fn read_hci_rejects_over_capacity_count_before_reading_elements() {
+        use bt_hci::cmd::SyncCmd;
+        use bt_hci::{ReadHci, ReadHciError};
+
+        type Return = <GapGetBondedDevices as SyncCmd>::Return;
+        let wire = [40u8; 300];
+        let mut reader = &wire[..];
+        let mut buf = [0u8; Return::MAX_LEN];
+        let err = Return::read_hci(&mut reader, &mut buf).unwrap_err();
+        assert!(matches!(err, ReadHciError::InvalidValue));
+        // Only the 1-byte count prefix was read before failing.
+        assert_eq!(reader.len(), wire.len() - 1);
+    }
 }
 
 vendor_command! {
