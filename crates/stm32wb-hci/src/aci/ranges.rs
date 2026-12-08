@@ -237,6 +237,25 @@ wire_range! {
     }
 }
 
+wire_range! {
+    /// The number of subevents in periodic advertising with responses, from
+    /// 0 to 0x80.
+    pub struct PeriodicAdvSubeventCount: u8 {
+        values = 0x00..=0x80;
+    }
+}
+
+wire_range! {
+    /// The number of response slots in periodic advertising with responses,
+    /// from 1 to 255 (or [`NONE`](Self::NONE) before STM32WBA 1.11.0).
+    pub struct ResponseSlotCount: u8 {
+        values = 0x01..=0xFF;
+        /// No response slots, on STM32WBA before 1.11.0.
+        #[cfg(wba_before_1_11_0)]
+        const NONE = 0x00;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;

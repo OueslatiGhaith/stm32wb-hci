@@ -7,26 +7,30 @@ use stm32wb_hci_macros::{vendor_command, vendor_event, vendor_struct};
 #[allow(unused_imports, reason = "the HCI-layer profiles have no GAP commands")]
 use crate::aci::durations::{
     AdvDuration, AdvInterval, CeLength, ConnInterval, DirectAdvInterval, DiscoveryScanInterval,
-    DiscoveryScanWindow, ExtAdvInterval, ExtScanInterval, ExtScanWindow, PreferredConnInterval,
-    ScanDuration, ScanInterval, ScanPeriod, ScanWindow, SupervisionTimeout,
+    DiscoveryScanWindow, ExtAdvInterval, ExtScanInterval, ExtScanWindow, PeriodicAdvInterval,
+    PreferredConnInterval, ResponseSlotDelay, ResponseSlotSpacing, ScanDuration, ScanInterval,
+    ScanPeriod, ScanWindow, SubeventInterval, SupervisionTimeout,
 };
 #[allow(unused_imports, reason = "the HCI-layer profiles have no GAP commands")]
 use crate::aci::flags::{
-    AdvChannelMap, AdvEventProperties, AdvMode, GapEventMask, InitiatingPhys, Role, ScanningPhys,
+    AdvChannelMap, AdvEventProperties, AdvMode, AdvModeV2, GapEventMask, InitiatingPhys,
+    PeriodicAdvProperties, Role, ScanningPhys,
 };
 #[allow(unused_imports, reason = "the HCI-layer profiles have no GAP commands")]
 use crate::aci::ranges::{
-    AdvHandle, AdvSid, ConnLatency, OptionalAdvHandle, PaLevel, Passkey, Subevent, TxPower,
+    AdvHandle, AdvSid, ConnLatency, OptionalAdvHandle, PaLevel, Passkey, PeriodicAdvSubeventCount,
+    ResponseSlotCount, Subevent, TxPower,
 };
 #[allow(unused_imports, reason = "the HCI-layer profiles have no GAP commands")]
 use crate::aci::values::{
-    AddDevicesMode, AddressType, AdvDataOperation, AdvFilterPolicy, AdvertisingType,
-    AuthorizationResponse, ConnectableOwnAddressType, ConnectionProcedure, DirectedAdvertisingType,
-    DisconnectReason, FilterDuplicates, FragmentPreference, GapProcedure, InitiatorFilterPolicy,
-    IoCapability, MitmMode, NonConnectableAdvertisingType, OobDataType, OobDevice, OwnAddressType,
-    PairingFailureReason, PairingStatus, PasskeyInputType, Privacy, ScSupport, ScanProcedure,
-    ScanRespDataOperation, ScanType, ScanningFilterPolicy, SecondaryAdvPhy, SecurityLevel,
-    SecurityMode, UndirectedAdvFilterPolicy, UseFixedPin,
+    AddDevicesMode, AddressType, AdvDataOperation, AdvFilterPolicy, AdvPhyOptions,
+    AdvertisingType, AuthorizationResponse, ConnectableOwnAddressType, ConnectionProcedure,
+    DirectedAdvertisingType, DisconnectReason, FilterDuplicates, FragmentPreference, GapProcedure,
+    InitiatorFilterPolicy, IoCapability, MitmMode, NonConnectableAdvertisingType, OobDataType,
+    OobDevice, OwnAddressType, PairingFailureReason, PairingStatus, PasskeyInputType,
+    PeriodicAdvEnable, PrimaryAdvPhy, Privacy, ScSupport, ScanProcedure, ScanRespDataOperation,
+    ScanType, ScanningFilterPolicy, SecondaryAdvPhy, SecurityLevel, SecurityMode,
+    UndirectedAdvFilterPolicy, UseFixedPin,
 };
 #[allow(unused_imports, reason = "the HCI-layer profiles have no GAP commands")]
 use crate::wire::{BoundedArray, OrUnknown};
@@ -776,6 +780,66 @@ vendor_event! {
     }
 }
 
+vendor_command! {
+    /// Configure an extended advertising set, with the PHY options and the
+    /// scan request notifications of
+    /// `hci_le_set_extended_advertising_parameters_v2`.
+    aci_gap_adv_set_configuration_v2 => GapAdvSetConfigurationV2 {
+        adv_mode: AdvModeV2,
+        advertising_handle: AdvHandle,
+        adv_event_properties: AdvEventProperties,
+        primary_adv_interval_min: ExtAdvInterval,
+        primary_adv_interval_max: ExtAdvInterval,
+        primary_adv_channel_map: AdvChannelMap,
+        own_address_type: OwnAddressType,
+        peer_address_type: AddressType,
+        peer_address: BdAddr,
+        adv_filter_policy: AdvFilterPolicy,
+        adv_tx_power: TxPower,
+        primary_adv_phy: PrimaryAdvPhy,
+        secondary_adv_max_skip: u8,
+        secondary_adv_phy: SecondaryAdvPhy,
+        adv_sid: AdvSid,
+        scan_req_notification_enable: bool,
+        primary_adv_phy_options: AdvPhyOptions,
+        secondary_adv_phy_options: AdvPhyOptions,
+    }
+}
+
+vendor_command! {
+    /// Set one fragment of the periodic advertising data of an advertising
+    /// set, as `operation` selects.
+    aci_gap_adv_set_periodic_data => GapAdvSetPeriodicData {
+        advertising_handle: AdvHandle,
+        operation: AdvDataOperation,
+        advertising_data: &'a [u8],
+    }
+}
+
+vendor_command! {
+    /// Enable or disable the periodic advertising of an advertising set.
+    aci_gap_adv_set_periodic_enable => GapAdvSetPeriodicEnable {
+        enable: PeriodicAdvEnable,
+        advertising_handle: AdvHandle,
+    }
+}
+
+vendor_command! {
+    /// Set the periodic advertising parameters of an advertising set, with
+    /// its subevents and response slots.
+    aci_gap_adv_set_periodic_parameters => GapAdvSetPeriodicParameters {
+        advertising_handle: AdvHandle,
+        periodic_adv_interval_min: PeriodicAdvInterval,
+        periodic_adv_interval_max: PeriodicAdvInterval,
+        periodic_adv_properties: PeriodicAdvProperties,
+        num_subevents: PeriodicAdvSubeventCount,
+        subevent_interval: SubeventInterval,
+        response_slot_delay: ResponseSlotDelay,
+        response_slot_spacing: ResponseSlotSpacing,
+        num_response_slots: ResponseSlotCount,
+    }
+}
+
 #[cfg(all(test, feature = "stack-full-extended"))]
 mod tests {
     use bt_hci::cmd::{Cmd, CmdReturnBuf, SyncCmd};
@@ -1185,62 +1249,82 @@ mod tests {
     }
 }
 
-vendor_command! {
-    /// Configure an extended advertising set, with the PHY options and the
-    /// scan request notifications of
-    /// `hci_le_set_extended_advertising_parameters_v2`.
-    aci_gap_adv_set_configuration_v2 => GapAdvSetConfigurationV2 {
-        adv_mode: u8,
-        advertising_handle: u8,
-        adv_event_properties: u16,
-        primary_adv_interval_min: u32,
-        primary_adv_interval_max: u32,
-        primary_adv_channel_map: u8,
-        own_address_type: u8,
-        peer_address_type: u8,
-        peer_address: BdAddr,
-        adv_filter_policy: u8,
-        adv_tx_power: TxPower,
-        primary_adv_phy: u8,
-        secondary_adv_max_skip: u8,
-        secondary_adv_phy: u8,
-        adv_sid: u8,
-        scan_req_notification_enable: u8,
-        primary_adv_phy_options: u8,
-        secondary_adv_phy_options: u8,
-    }
-}
+#[cfg(all(test, feature = "_stm32wba", feature = "stack-wba-full"))]
+mod wba_tests {
+    use bt_hci::WriteHci;
 
-vendor_command! {
-    /// Set one fragment of the periodic advertising data of an advertising
-    /// set, as `operation` selects.
-    aci_gap_adv_set_periodic_data => GapAdvSetPeriodicData {
-        advertising_handle: u8,
-        operation: u8,
-        advertising_data: &'a [u8],
-    }
-}
+    use super::*;
 
-vendor_command! {
-    /// Enable or disable the periodic advertising of an advertising set.
-    aci_gap_adv_set_periodic_enable => GapAdvSetPeriodicEnable {
-        enable: u8,
-        advertising_handle: u8,
+    fn encode(command: &impl WriteHci) -> ([u8; 64], usize) {
+        let mut buffer = [0; 64];
+        let mut writer = &mut buffer[..];
+        command.write_hci(&mut writer).unwrap();
+        let len = 64 - writer.len();
+        (buffer, len)
     }
-}
 
-vendor_command! {
-    /// Set the periodic advertising parameters of an advertising set, with
-    /// its subevents and response slots.
-    aci_gap_adv_set_periodic_parameters => GapAdvSetPeriodicParameters {
-        advertising_handle: u8,
-        periodic_adv_interval_min: u16,
-        periodic_adv_interval_max: u16,
-        periodic_adv_properties: u16,
-        num_subevents: u8,
-        subevent_interval: u8,
-        response_slot_delay: u8,
-        response_slot_spacing: u8,
-        num_response_slots: u8,
+    #[cfg(wba_since_1_5_0)]
+    #[test]
+    fn adv_set_configuration_v2_encodes_typed_parameters() {
+        let (bytes, len) = encode(&GapAdvSetConfigurationV2::new(
+            AdvModeV2::empty(),
+            AdvHandle::new(1).unwrap(),
+            AdvEventProperties::CONNECTABLE,
+            ExtAdvInterval::MIN,
+            ExtAdvInterval::MIN,
+            AdvChannelMap::all(),
+            OwnAddressType::Public,
+            AddressType::Public,
+            BdAddr::new([0; 6]),
+            AdvFilterPolicy::All,
+            TxPower::NO_PREFERENCE,
+            PrimaryAdvPhy::Le1M,
+            0,
+            SecondaryAdvPhy::Le2M,
+            AdvSid::new(0).unwrap(),
+            false,
+            AdvPhyOptions::NoPreference,
+            AdvPhyOptions::PreferS2,
+        ));
+        assert_eq!(bytes[3], 0x00);
+        assert_eq!(bytes[4], 0x01);
+        assert_eq!(bytes[len - 2], 0x00);
+        assert_eq!(bytes[len - 1], 0x01);
+    }
+
+    #[cfg(wba_since_1_2_0)]
+    #[test]
+    fn periodic_adv_commands_encode_typed_parameters() {
+        let (bytes, len) = encode(&GapAdvSetPeriodicEnable::new(
+            PeriodicAdvEnable::Enabled,
+            AdvHandle::new(2).unwrap(),
+        ));
+        assert_eq!(bytes[3..len], [0x01, 0x02]);
+
+        let (bytes, len) = encode(
+            &GapAdvSetPeriodicData::try_new(
+                AdvHandle::new(2).unwrap(),
+                AdvDataOperation::Complete,
+                &[0xAA, 0xBB],
+            )
+            .unwrap(),
+        );
+        assert_eq!(bytes[3..len], [0x02, 0x03, 0x02, 0xAA, 0xBB]);
+
+        let (bytes, len) = encode(&GapAdvSetPeriodicParameters::new(
+            AdvHandle::new(2).unwrap(),
+            PeriodicAdvInterval::MIN,
+            PeriodicAdvInterval::MIN,
+            PeriodicAdvProperties::INCLUDE_TX_POWER,
+            PeriodicAdvSubeventCount::new(4).unwrap(),
+            SubeventInterval::MIN,
+            ResponseSlotDelay::NONE,
+            ResponseSlotSpacing::NONE,
+            ResponseSlotCount::new(1).unwrap(),
+        ));
+        assert_eq!(
+            bytes[3..len],
+            [0x02, 0x06, 0x00, 0x06, 0x00, 0x40, 0x00, 0x04, 0x06, 0x00, 0x00, 0x01]
+        );
     }
 }

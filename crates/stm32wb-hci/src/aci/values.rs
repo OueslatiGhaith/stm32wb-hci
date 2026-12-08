@@ -928,6 +928,51 @@ wire_values! {
     }
 }
 
+wire_values! {
+    /// The primary advertising PHY of an extended advertising set.
+    pub enum PrimaryAdvPhy: u8 {
+        /// LE 1M PHY.
+        Le1M = 0x01,
+        /// LE Coded PHY.
+        LeCoded = 0x03,
+    }
+}
+
+wire_values! {
+    /// Preferred or required LE Coded PHY coding for extended advertising.
+    pub enum AdvPhyOptions: u8 {
+        /// No preferred or required coding.
+        NoPreference = 0x00,
+        /// Prefer S=2 coding.
+        PreferS2 = 0x01,
+        /// Prefer S=8 coding.
+        PreferS8 = 0x02,
+        /// Require S=2 coding.
+        RequireS2 = 0x03,
+        /// Require S=8 coding.
+        RequireS8 = 0x04,
+    }
+}
+
+wire_values! {
+    /// Whether periodic advertising is enabled, and (on STM32WBA from 1.5.0)
+    /// whether `AUX_SYNC_IND` includes the ADI field.
+    pub enum PeriodicAdvEnable: u8 {
+        /// Periodic advertising is disabled.
+        Disabled = 0x00,
+        /// Periodic advertising is enabled.
+        Enabled = 0x01,
+        /// Include the ADI field flag without enabling periodic advertising,
+        /// on STM32WBA from 1.5.0.
+        #[cfg(wba_since_1_5_0)]
+        IncludeAdiOnly = 0x02,
+        /// Periodic advertising is enabled and `AUX_SYNC_IND` includes the
+        /// ADI field, on STM32WBA from 1.5.0.
+        #[cfg(wba_since_1_5_0)]
+        EnabledWithAdi = 0x03,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use bt_hci::{FromHciBytes, FromHciBytesError, WriteHci};

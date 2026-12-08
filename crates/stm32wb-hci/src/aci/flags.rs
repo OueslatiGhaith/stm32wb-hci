@@ -77,6 +77,14 @@ wire_flags! {
 }
 
 wire_flags! {
+    /// How `aci_gap_adv_set_configuration_v2` configures an advertising set.
+    pub struct AdvModeV2: u8 {
+        /// Advertise with the random address set for this advertising set.
+        const SPECIFIC_RANDOM_ADDRESS = 0x01;
+    }
+}
+
+wire_flags! {
     /// The properties of an advertising set's advertising events.
     pub struct AdvEventProperties: u16 {
         /// Connectable advertising.
@@ -381,6 +389,14 @@ impl PtaPriorityMask {
     pub const ISO_LINK_LOSS_LIMIT: Self = Self::GENERIC_SCAN;
     /// Channel Sounding multi-step configuration (modes 6 and 7).
     pub const CS_MULTI_STEPS: Self = Self::GENERIC_CONN_ADV;
+}
+
+wire_flags! {
+    /// Properties of periodic advertising in `aci_gap_adv_set_periodic_parameters`.
+    pub struct PeriodicAdvProperties: u16 {
+        /// Include the transmit power in the advertising PDU.
+        const INCLUDE_TX_POWER = 0x0040;
+    }
 }
 
 #[cfg(test)]
