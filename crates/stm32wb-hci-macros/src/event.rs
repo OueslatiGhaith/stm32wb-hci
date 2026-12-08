@@ -3,7 +3,7 @@
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use stm32wb_catalog::{Bundled, EventScope, Field, ReleaseRange, Structs};
+use stm32wb_catalog::{Bundled, Field, ReleaseRange, Structs};
 use syn::parse::{Parse, ParseStream};
 use syn::{Attribute, Ident, Lifetime, Token};
 
@@ -98,7 +98,6 @@ fn expand_on(
 /// The facts a declaration is generated from, identical on the wire in every
 /// release and profile it covers.
 struct Facts<'a> {
-    scope: EventScope,
     code: u16,
     payload: &'a [Field],
     structs: &'a Structs,
@@ -180,7 +179,6 @@ impl<'a> Event<'a> {
             })?;
             history.push(payload);
             let current = Facts {
-                scope: active.event.scope,
                 code: active.event.code,
                 payload,
                 structs: active.payload.structs,
@@ -377,59 +375,19 @@ fn expand_variant(input: &Input, event: &Event<'_>, channel: Channel) -> syn::Re
         ));
     let code = event.facts.code;
     let latest = event.latest;
-    let doc = match (channel, event.facts.scope) {
-        (Channel::Standard, EventScope::LeMeta) => {
-            format!("`{c_name}` in the catalog, LE meta subevent code {code:#04X}.")
-        }
-        _ => format!(
-            "`{c_name}` in the catalog, {} event code {code:#06X}.",
-            channel.event_kind()
-        ),
+    let doc = format!(
+        "`{c_name}` in the catalog, {} event code {code:#06X}.",
+        channel.event_kind()
+    );
+    let event_trait = match channel {
+        Channel::Vendor => quote!(VendorEvent),
+        Channel::System => quote!(SystemEvent),
+        Channel::Standard => unreachable!("standard events use standard_events!"),
     };
-    let event_impl = match (channel, event.facts.scope) {
-        (Channel::Standard, scope) => {
-            let code = u8::try_from(code).map_err(|_| {
-                syn::Error::new(
-                    c_name.span(),
-                    format!("{c_name} has code {code:#06X}, wider than bt-hci's"),
-                )
-            })?;
-            let le_meta = scope == EventScope::LeMeta;
-            let bt_hci_impl = if le_meta {
-                quote! {
-                    impl #impl_generics ::bt_hci::event::le::LeEventParams<#de> for #name #generics {
-                        const SUBEVENT_CODE: u8 = #code;
-                    }
-                }
-            } else {
-                quote! {
-                    impl #impl_generics ::bt_hci::event::EventParams<#de> for #name #generics {
-                        const EVENT_CODE: u8 = #code;
-                    }
-                }
-            };
-            quote! {
-                #bt_hci_impl
-
-                #cfg
-                impl #impl_generics ::stm32wb_hci::wire::StandardEvent<#de> for #name #generics {
-                    const CODE: u8 = #code;
-                    const LE_META: bool = #le_meta;
-                    const C_NAME: &'static str = #latest;
-                }
-            }
-        }
-        (channel, _) => {
-            let event_trait = match channel {
-                Channel::Vendor => quote!(VendorEvent),
-                _ => quote!(SystemEvent),
-            };
-            quote! {
-                impl #impl_generics ::stm32wb_hci::wire::#event_trait<#de> for #name #generics {
-                    const CODE: u16 = #code;
-                    const C_NAME: &'static str = #latest;
-                }
-            }
+    let event_impl = quote! {
+        impl #impl_generics ::stm32wb_hci::wire::#event_trait<#de> for #name #generics {
+            const CODE: u16 = #code;
+            const C_NAME: &'static str = #latest;
         }
     };
     let attrs = &input.attrs;

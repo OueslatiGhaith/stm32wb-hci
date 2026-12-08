@@ -1,7 +1,6 @@
 //! `vendor_events!` and `system_events!`: an enum of every vendor or system
 //! event the selected target's wireless binary emits, decoding an event into
-//! the variant its code selects; and `standard_events_enum!`, the same over
-//! the Bluetooth Core events `standard_event!` declares.
+//! the variant its code selects.
 
 use std::collections::BTreeMap;
 
@@ -28,7 +27,7 @@ pub struct Input {
     attrs: Vec<Attribute>,
     vis: Visibility,
     name: Ident,
-    lifetime: Lifetime,
+    lifetime: Option<Lifetime>,
     variants: Vec<Variant>,
 }
 
@@ -45,9 +44,14 @@ impl Parse for Input {
         let vis = input.parse()?;
         input.parse::<Token![enum]>()?;
         let name = input.parse()?;
-        input.parse::<Token![<]>()?;
-        let lifetime = input.parse()?;
-        input.parse::<Token![>]>()?;
+        let lifetime = if input.peek(Token![<]) {
+            input.parse::<Token![<]>()?;
+            let lifetime = input.parse()?;
+            input.parse::<Token![>]>()?;
+            Some(lifetime)
+        } else {
+            None
+        };
         let body;
         braced!(body in input);
         let variants = Punctuated::<Variant, Token![,]>::parse_terminated(&body)?
@@ -191,7 +195,12 @@ pub(crate) fn expand_in(
     }
 
     let name = &input.name;
-    let lifetime = &input.lifetime;
+    let generics = input.lifetime.as_ref().map(|lt| quote!(<#lt>));
+    let param_lt = input.lifetime.as_ref();
+    let event_lt = match &input.lifetime {
+        Some(lt) => quote!(#lt),
+        None => quote!('_),
+    };
     let attrs = &input.attrs;
     let vis = &input.vis;
     let any = |placed: &[(Platform, &str, TokenStream)]| {
@@ -227,11 +236,7 @@ pub(crate) fn expand_in(
             quote!(declares_system_event),
             "system_event!",
         ),
-        Channel::Standard => (
-            quote!(StandardEvent),
-            quote!(declares_standard_event),
-            "standard_event!",
-        ),
+        Channel::Standard => unreachable!("standard events use standard_events!"),
     };
     let decodes = input
         .variants
@@ -241,24 +246,14 @@ pub(crate) fn expand_in(
         .map(|(variant, placed)| {
         let cfg = any(placed);
         let (variant_name, ty) = (&variant.name, &variant.ty);
-        match channel {
-            Channel::Standard => quote! {
-                #cfg
-                if let ::core::option::Option::Some(event) =
-                    <#ty as ::stm32wb_hci::wire::StandardEvent<#lifetime>>::from_packet(packet)
-                {
-                    return ::core::option::Option::Some(event.map(Self::#variant_name));
-                }
-            },
-            _ => quote! {
-                #cfg
-                if code == <#ty as ::stm32wb_hci::wire::#event_trait<#lifetime>>::CODE {
-                    return ::core::option::Option::Some(
-                        <#ty as ::bt_hci::FromHciBytes<#lifetime>>::from_hci_bytes_complete(payload)
-                            .map(Self::#variant_name),
-                    );
-                }
-            },
+        quote! {
+            #cfg
+            if code == <#ty as ::stm32wb_hci::wire::#event_trait<#event_lt>>::CODE {
+                return ::core::option::Option::Some(
+                    <#ty as ::bt_hci::FromHciBytes<#event_lt>>::from_hci_bytes_complete(payload)
+                        .map(Self::#variant_name),
+                );
+            }
         }
     });
     let checks = input
@@ -284,13 +279,16 @@ pub(crate) fn expand_in(
         })
         });
 
-    // Where no variant borrows the event, an uninhabited variant uses the
-    // lifetime; matches need no arm for it.
-    let unused_lifetime = quote! {
-        #[cfg(not(any(#(#borrowing),*)))]
-        #[doc(hidden)]
-        __Unborrowed(::core::convert::Infallible, ::core::marker::PhantomData<&#lifetime ()>),
-    };
+    // Where a lifetime is declared but no variant borrows the event on a
+    // target, an uninhabited variant uses the lifetime; matches need no arm
+    // for it.
+    let unused_lifetime = input.lifetime.as_ref().map(|lifetime| {
+        quote! {
+            #[cfg(not(any(#(#borrowing),*)))]
+            #[doc(hidden)]
+            __Unborrowed(::core::convert::Infallible, ::core::marker::PhantomData<&#lifetime ()>),
+        }
+    });
 
     let decodes = decodes.collect::<Vec<_>>();
     let decode_params = quote! {
@@ -306,14 +304,14 @@ pub(crate) fn expand_in(
             /// the variant its code selects, or `None` if the selected
             /// target emits no vendor event with that code.
             pub fn from_vendor_params(
-                params: &#lifetime [u8],
+                params: &#param_lt [u8],
             ) -> ::core::option::Option<::core::result::Result<Self, ::bt_hci::FromHciBytesError>> {
                 #decode_params
             }
 
             /// Decode a bt-hci vendor event into the variant its code selects.
             pub fn from_vendor(
-                event: &#lifetime ::bt_hci::event::Vendor<'_>,
+                event: &#param_lt ::bt_hci::event::Vendor<'_>,
             ) -> ::core::option::Option<::core::result::Result<Self, ::bt_hci::FromHciBytesError>> {
                 Self::from_vendor_params(&event.params)
             }
@@ -323,35 +321,24 @@ pub(crate) fn expand_in(
             /// included, into the variant its code selects, or `None` if the
             /// selected target emits no system event with that code.
             pub fn from_system_params(
-                params: &#lifetime [u8],
+                params: &#param_lt [u8],
             ) -> ::core::option::Option<::core::result::Result<Self, ::bt_hci::FromHciBytesError>> {
                 #decode_params
             }
         },
-        Channel::Standard => quote! {
-            /// Decode an event packet into the variant its code, or LE meta
-            /// subevent code, selects, or `None` if it is none of these
-            /// events.
-            pub fn from_packet(
-                packet: &::bt_hci::event::EventPacket<#lifetime>,
-            ) -> ::core::option::Option<::core::result::Result<Self, ::bt_hci::FromHciBytesError>> {
-                #(#decodes)*
-                let _ = packet;
-                ::core::option::Option::None
-            }
-        },
+        Channel::Standard => unreachable!("standard events use standard_events!"),
     };
 
     Ok(quote! {
         #(#attrs)*
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-        #vis enum #name<#lifetime> {
+        #vis enum #name #generics {
             #(#declarations)*
             #unused_lifetime
         }
 
-        impl<#lifetime> #name<#lifetime> {
+        impl #generics #name #generics {
             #decoders
         }
 
@@ -417,7 +404,9 @@ fn expand_on_platform(
         let Some(latest) = latest else {
             return Err(error(format!("{c_name} is excluded on every target")));
         };
-        if borrows(&variant.ty, &input.lifetime) {
+        if let Some(lifetime) = &input.lifetime
+            && borrows(&variant.ty, lifetime)
+        {
             borrowing.extend(targets.iter().copied());
         }
         let variant_cfg = if channel == Channel::System {
@@ -428,13 +417,10 @@ fn expand_on_platform(
         variants.push((index, latest, variant_cfg));
     }
 
-    // Most Core events are bt-hci's, so the Core enum lists only those this
-    // crate declares.
     let mut missing = Vec::new();
     for event in catalog
         .events
         .iter()
-        .filter(|_| channel != Channel::Standard)
         .filter(|event| event.scope == channel.event_scope())
     {
         let name = event.name();
@@ -531,7 +517,7 @@ mod tests {
     #[test]
     fn system_enums_list_every_system_event() {
         let error = expand_on(
-            "pub enum ShciEvent<'a> {
+            "pub enum ShciEvent {
                  SHCI_SUB_EVT_CODE_READY => Ready(ReadyEvent),
              }",
             Channel::System,
@@ -549,7 +535,7 @@ mod tests {
         );
 
         let error = expand_on(
-            "pub enum ShciEvent<'a> {
+            "pub enum ShciEvent {
                  aci_warning_event => HalWarning(hal::HalWarningEvent<'a>),
              }",
             Channel::System,
@@ -559,28 +545,26 @@ mod tests {
     }
 
     #[test]
-    fn core_enums_list_only_the_declared_events() {
+    fn enums_without_lifetime_omit_unborrowed_variant() {
         let tokens = expand_on(
-            "pub enum StandardEvent<'a> {
-                hci_disconnection_complete_event => DisconnectionComplete(DisconnectionComplete),
+            "pub enum ShciEvent {
+                SHCI_SUB_EVT_CODE_READY => Ready(ReadyEvent),
+                SHCI_SUB_EVT_ERROR_NOTIF => ErrorNotif(ErrorNotifEvent),
+                SHCI_SUB_EVT_BLE_NVM_RAM_UPDATE => BleNvmRamUpdate(BleNvmRamUpdateEvent),
+                SHCI_SUB_EVT_THREAD_NVM_RAM_UPDATE => ThreadNvmRamUpdate(ThreadNvmRamUpdateEvent),
+                SHCI_SUB_EVT_NVM_START_WRITE => NvmStartWrite(NvmStartWriteEvent),
+                SHCI_SUB_EVT_NVM_END_WRITE => NvmEndWrite(NvmEndWriteEvent),
+                SHCI_SUB_EVT_NVM_START_ERASE => NvmStartErase(NvmStartEraseEvent),
+                SHCI_SUB_EVT_NVM_END_ERASE => NvmEndErase(NvmEndEraseEvent),
+                SHCI_SUB_EVT_CODE_CONCURRENT_802154_EVT => Concurrent802154(Concurrent802154Event),
             }",
-            Channel::Standard,
+            Channel::System,
         )
         .unwrap();
-        assert!(
-            tokens.contains("StandardEvent < 'a >> :: from_packet (packet)"),
-            "{tokens}"
-        );
-        assert!(tokens.contains("declares_standard_event"), "{tokens}");
-
-        let error = expand_on(
-            "pub enum StandardEvent<'a> {
-                aci_warning_event => Warning(Warning<'a>),
-            }",
-            Channel::Standard,
-        )
-        .unwrap_err();
-        assert!(error.contains("is not a Bluetooth Core event"), "{error}");
+        assert!(tokens.contains("pub enum ShciEvent {"), "{tokens}");
+        assert!(tokens.contains("impl ShciEvent {"), "{tokens}");
+        assert!(tokens.contains("params : & [u8]"), "{tokens}");
+        assert!(!tokens.contains("__Unborrowed"), "{tokens}");
     }
 
     #[test]

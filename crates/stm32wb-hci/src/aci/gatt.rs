@@ -698,6 +698,20 @@ vendor_event! {
     }
 }
 
+vendor_command! {
+    /// Read up to `value_length_requested` bytes of an attribute value of the
+    /// local GATT database, from `offset`.
+    aci_gatt_get_attribute_value => GattGetAttributeValue {
+        connection_handle: ConnHandle,
+        attr_handle: u16,
+        offset: u16,
+        value_length_requested: u16,
+    } -> GattAttributeValue {
+        length: u16,
+        value: BoundedBytes<247>,
+    }
+}
+
 #[cfg(all(
     test,
     any(
@@ -886,7 +900,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "stack-full-extended", feature = "fw_1_24_0"))]
+    #[cfg(all(feature = "stack-full-extended", wb_since_1_23_0))]
     #[test]
     fn enhanced_bearers_report_their_mtu_from_1_23_0() {
         let bearer =
@@ -962,19 +976,5 @@ mod tests {
             0,
         ));
         assert_eq!(bytes[3..len], [0x01, 0x08, 0x12, 0x00, 0x00, 0x00, 0x00]);
-    }
-}
-
-vendor_command! {
-    /// Read up to `value_length_requested` bytes of an attribute value of the
-    /// local GATT database, from `offset`.
-    aci_gatt_get_attribute_value => GattGetAttributeValue {
-        connection_handle: ConnHandle,
-        attr_handle: u16,
-        offset: u16,
-        value_length_requested: u16,
-    } -> GattAttributeValue {
-        length: u16,
-        value: BoundedBytes<247>,
     }
 }

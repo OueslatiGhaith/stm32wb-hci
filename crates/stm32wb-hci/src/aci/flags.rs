@@ -77,6 +77,14 @@ wire_flags! {
 }
 
 wire_flags! {
+    /// How `aci_gap_adv_set_configuration_v2` configures an advertising set.
+    pub struct AdvModeV2: u8 {
+        /// Advertise with the random address set for this advertising set.
+        const SPECIFIC_RANDOM_ADDRESS = 0x01;
+    }
+}
+
+wire_flags! {
     /// The properties of an advertising set's advertising events.
     pub struct AdvEventProperties: u16 {
         /// Connectable advertising.
@@ -322,6 +330,75 @@ wire_flags! {
     }
 }
 
+wire_flags! {
+    /// Priority configuration mask for `aci_hal_pta_set_priority`.
+    ///
+    /// Bits `0x0000_0004`, `0x0000_0008`, and `0x0000_0010` select different
+    /// fields depending on [`PtaPriorityMode`](crate::aci::values::PtaPriorityMode);
+    /// mode-specific aliases are provided as associated constants.
+    pub struct PtaPriorityMask: u32 {
+        /// Force high priority value (modes 0 to 7).
+        const FORCED_PRIORITY_HIGH_VALUE = 0x0000_0001;
+        /// Force low priority value (modes 0 to 7).
+        const FORCED_PRIORITY_LOW_VALUE = 0x0000_0002;
+        /// Connectable advertising priority (mode 0); also
+        /// [`LINK_LOSS_LIMIT`](Self::LINK_LOSS_LIMIT),
+        /// [`ISO_PROTECT_ALL`](Self::ISO_PROTECT_ALL), and
+        /// [`CS_MULTI_STEPS`](Self::CS_MULTI_STEPS).
+        const GENERIC_CONN_ADV = 0x0000_0004;
+        /// Non-connectable advertising priority (mode 0); also
+        /// [`LINK_MULTI_SLOT`](Self::LINK_MULTI_SLOT) and
+        /// [`ISO_PROTECT_RTN_ONLY`](Self::ISO_PROTECT_RTN_ONLY).
+        const GENERIC_NON_CONN_ADV = 0x0000_0008;
+        /// Scanning priority (mode 0); also
+        /// [`ISO_LINK_LOSS_LIMIT`](Self::ISO_LINK_LOSS_LIMIT).
+        const GENERIC_SCAN = 0x0000_0010;
+        /// Periodic advertising head priority (mode 0).
+        const GENERIC_PER_ADV_HEAD = 0x0000_0020;
+        /// Periodic advertising train priority (mode 0).
+        const GENERIC_PER_ADV_TRAIN = 0x0000_0040;
+        /// BIS broadcast priority (mode 0).
+        const GENERIC_BIS_BROADCAST = 0x0000_0080;
+        /// Periodic sync establishment priority (mode 0).
+        const GENERIC_SYNCING = 0x0000_0100;
+        /// Periodic synced state priority (mode 0).
+        const GENERIC_SYNCED = 0x0000_0200;
+        /// BIS sync priority (mode 0).
+        const GENERIC_BIS_SYNC = 0x0000_0400;
+        /// ACL setup priority (mode 0).
+        const GENERIC_ACL_SETUP = 0x0000_0800;
+        /// CIS setup priority (mode 0).
+        const GENERIC_CIS_SETUP = 0x0000_1000;
+        /// Initiating priority (mode 0).
+        const GENERIC_INITIATING = 0x0000_2000;
+        /// Default priority (mode 0).
+        const GENERIC_DEFAULT_PRIORITY = 0x0000_4000;
+    }
+}
+
+impl PtaPriorityMask {
+    /// Link loss limit configuration (modes 2 and 3).
+    pub const LINK_LOSS_LIMIT: Self = Self::GENERIC_CONN_ADV;
+    /// Multi-slot configuration (modes 2 and 3).
+    pub const LINK_MULTI_SLOT: Self = Self::GENERIC_NON_CONN_ADV;
+    /// Protect all ISO subevents (modes 4 and 5).
+    pub const ISO_PROTECT_ALL: Self = Self::GENERIC_CONN_ADV;
+    /// Protect ISO retransmissions only (modes 4 and 5).
+    pub const ISO_PROTECT_RTN_ONLY: Self = Self::GENERIC_NON_CONN_ADV;
+    /// ISO link loss limit configuration (modes 4 and 5).
+    pub const ISO_LINK_LOSS_LIMIT: Self = Self::GENERIC_SCAN;
+    /// Channel Sounding multi-step configuration (modes 6 and 7).
+    pub const CS_MULTI_STEPS: Self = Self::GENERIC_CONN_ADV;
+}
+
+wire_flags! {
+    /// Properties of periodic advertising in `aci_gap_adv_set_periodic_parameters`.
+    pub struct PeriodicAdvProperties: u16 {
+        /// Include the transmit power in the advertising PDU.
+        const INCLUDE_TX_POWER = 0x0040;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;
@@ -365,6 +442,35 @@ mod tests {
     }
 
     #[test]
+    fn flag_set_operations_preserve_documented_bits() {
+        let mut role = Role::PERIPHERAL | Role::CENTRAL;
+        assert!(role.intersects(Role::CENTRAL | Role::OBSERVER));
+        assert!(!role.intersects(Role::OBSERVER | Role::BROADCASTER));
+
+        assert_eq!(role - Role::CENTRAL, Role::PERIPHERAL);
+        assert_eq!(
+            role ^ (Role::CENTRAL | Role::OBSERVER),
+            Role::PERIPHERAL | Role::OBSERVER
+        );
+        assert_eq!(!role, Role::BROADCASTER | Role::OBSERVER);
+        assert_eq!((!Role::empty()).bits(), Role::all().bits());
+
+        role -= Role::CENTRAL;
+        assert_eq!(role, Role::PERIPHERAL);
+        role.insert(Role::OBSERVER);
+        assert_eq!(role, Role::PERIPHERAL | Role::OBSERVER);
+        role.remove(Role::PERIPHERAL);
+        assert_eq!(role, Role::OBSERVER);
+        role.set(Role::CENTRAL, true);
+        role.set(Role::OBSERVER, false);
+        assert_eq!(role, Role::CENTRAL);
+        role.toggle(Role::CENTRAL | Role::BROADCASTER);
+        assert_eq!(role, Role::BROADCASTER);
+        role ^= Role::BROADCASTER | Role::PERIPHERAL;
+        assert_eq!(role, Role::PERIPHERAL);
+    }
+
+    #[test]
     fn every_flag_must_be_documented() {
         assert!(flags_documented::<Role>(0x0F));
         assert!(!flags_documented::<Role>(0x07), "observer is undocumented");
@@ -392,7 +498,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "fw_1_24_0")]
+    #[cfg(wb_since_1_24_0)]
     #[test]
     fn later_releases_have_the_flags_they_add() {
         let permissions = SecurityPermissions::SECURE_CONNECTIONS_READ;

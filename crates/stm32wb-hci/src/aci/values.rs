@@ -690,16 +690,6 @@ wire_values! {
 }
 
 wire_values! {
-    /// Whether a write without response is signed.
-    pub enum SignedWriteMode: u8 {
-        /// An unsigned write.
-        Unsigned = 0x00,
-        /// A signed write.
-        Signed = 0x01,
-    }
-}
-
-wire_values! {
     /// Whether to encrypt or decrypt Encrypted Advertising Data.
     pub enum EadMode: u8 {
         /// Encrypt.
@@ -767,16 +757,6 @@ wire_values! {
         /// A resolvable private address if the resolving list has one,
         /// otherwise the random address.
         ResolvableOrRandom = 0x03,
-    }
-}
-
-wire_values! {
-    /// Which private key computes a Diffie-Hellman key.
-    pub enum DhkeyPrivateKey: u8 {
-        /// The generated private key.
-        Generated = 0x00,
-        /// The debug private key.
-        Debug = 0x01,
     }
 }
 
@@ -883,6 +863,113 @@ wire_values! {
         /// golden range, on STM32WBA from 1.5.0.
         #[cfg(wba_since_1_5_0)]
         RssiGoldenRange = 0xC2 => [u8; 2],
+    }
+}
+
+wire_values! {
+    /// The PHY used for continuous transmission in `aci_hal_continuous_tx_start`.
+    pub enum ContinuousTxPhy: u8 {
+        /// LE 1M PHY.
+        Le1M = 0x01,
+        /// LE 2M PHY.
+        Le2M = 0x02,
+    }
+}
+
+wire_values! {
+    /// The state of a link reported by `aci_hal_get_link_status_v2`.
+    pub enum LinkStateV2: u8 {
+        /// The link is idle.
+        Idle = 0x00,
+        /// Advertising.
+        Advertising = 0x01,
+        /// Connected in the peripheral role.
+        ConnectedPeripheral = 0x02,
+        /// Scanning.
+        Scanning = 0x03,
+        /// Connected in the central role.
+        ConnectedCentral = 0x05,
+        /// In the direct transmit test.
+        TxTest = 0x06,
+        /// In the direct receive test.
+        RxTest = 0x07,
+        /// Periodic advertising.
+        PeriodicAdvertising = 0x09,
+        /// Synchronized to periodic advertising.
+        PeriodicSync = 0x0A,
+        /// Isochronous broadcast.
+        IsoBroadcast = 0x0B,
+        /// Isochronous sync.
+        IsoSync = 0x0C,
+        /// Isochronous peripheral connection.
+        IsoPeripheralConnection = 0x0D,
+        /// Isochronous central connection.
+        IsoCentralConnection = 0x0E,
+    }
+}
+
+wire_values! {
+    /// The event category configured by `aci_hal_pta_set_priority`.
+    pub enum PtaPriorityMode: u8 {
+        /// Generic priority configuration.
+        Generic = 0x00,
+        /// Priority configuration for ACL events.
+        Acl = 0x02,
+        /// Priority configuration for periodic scan events.
+        PeriodicScan = 0x03,
+        /// Priority configuration for CIG events.
+        Cig = 0x04,
+        /// Priority configuration for BIG events.
+        Big = 0x05,
+        /// Priority configuration for Channel Sounding events in normal mode.
+        CsNormal = 0x06,
+        /// Priority configuration for Channel Sounding events in test mode.
+        CsTest = 0x07,
+    }
+}
+
+wire_values! {
+    /// The primary advertising PHY of an extended advertising set.
+    pub enum PrimaryAdvPhy: u8 {
+        /// LE 1M PHY.
+        Le1M = 0x01,
+        /// LE Coded PHY.
+        LeCoded = 0x03,
+    }
+}
+
+wire_values! {
+    /// Preferred or required LE Coded PHY coding for extended advertising.
+    pub enum AdvPhyOptions: u8 {
+        /// No preferred or required coding.
+        NoPreference = 0x00,
+        /// Prefer S=2 coding.
+        PreferS2 = 0x01,
+        /// Prefer S=8 coding.
+        PreferS8 = 0x02,
+        /// Require S=2 coding.
+        RequireS2 = 0x03,
+        /// Require S=8 coding.
+        RequireS8 = 0x04,
+    }
+}
+
+wire_values! {
+    /// Whether periodic advertising is enabled, and (on STM32WBA from 1.5.0)
+    /// whether `AUX_SYNC_IND` includes the ADI field.
+    pub enum PeriodicAdvEnable: u8 {
+        /// Periodic advertising is disabled.
+        Disabled = 0x00,
+        /// Periodic advertising is enabled.
+        Enabled = 0x01,
+        /// Include the ADI field flag without enabling periodic advertising,
+        /// on STM32WBA from 1.5.0.
+        #[cfg(wba_since_1_5_0)]
+        IncludeAdiOnly = 0x02,
+        /// Periodic advertising is enabled and `AUX_SYNC_IND` includes the
+        /// ADI field, on STM32WBA from 1.5.0.
+        #[cfg(wba_since_1_5_0)]
+        EnabledWithAdi = 0x03,
     }
 }
 
@@ -1007,13 +1094,25 @@ mod tests {
         assert!(decodes_any::<OrUnknown<bool>>());
     }
 
-    #[cfg(feature = "fw_1_24_0")]
+    #[cfg(wb_since_1_24_0)]
     #[test]
     fn later_releases_have_the_values_they_add() {
+        #[cfg(wb_before_1_25_0)]
         assert_eq!(
             <WarningType as HciWireType>::VALUES,
             Some(&[0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07][..])
         );
+        #[cfg(wb_since_1_25_0)]
+        {
+            assert_eq!(
+                <WarningType as HciWireType>::VALUES,
+                Some(&[0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08][..])
+            );
+            assert_eq!(
+                OrUnknown::<WarningType>::from_hci_bytes_complete(&[0x08]).unwrap(),
+                OrUnknown::Known(WarningType::GattDatabaseSavingIssue)
+            );
+        }
         assert_eq!(
             OrUnknown::<WarningType>::from_hci_bytes_complete(&[0x07]).unwrap(),
             OrUnknown::Known(WarningType::GattBearerNotAllocated)
@@ -1034,13 +1133,13 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "fw_1_24_0", feature = "stack-full-extended"))]
+    #[cfg(all(wb_since_1_24_0, feature = "stack-full-extended"))]
     #[test]
     fn the_full_stack_has_the_offsets_only_it_documents() {
         assert_eq!(ConfigDataOffset::MaxDataLengthExtension.length(), 8);
     }
 
-    #[cfg(all(feature = "fw_1_24_0", feature = "stack-light"))]
+    #[cfg(all(wb_since_1_24_0, feature = "stack-light"))]
     #[test]
     fn other_profiles_lack_the_offsets_only_the_full_stack_documents() {
         assert!(ConfigDataOffset::try_from(0xD1).is_err());

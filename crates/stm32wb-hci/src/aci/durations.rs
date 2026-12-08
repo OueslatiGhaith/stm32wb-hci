@@ -177,6 +177,45 @@ wire_duration! {
     }
 }
 
+wire_duration! {
+    /// The interval between periodic advertising events, from 7.5 ms to about
+    /// 81.9 s.
+    pub struct PeriodicAdvInterval: u16 {
+        unit_us = 1_250;
+        units = 0x0006..=0xFFFF;
+    }
+}
+
+wire_duration! {
+    /// The interval between subevents of periodic advertising with responses,
+    /// from 7.5 ms to 318.75 ms.
+    pub struct SubeventInterval: u8 {
+        unit_us = 1_250;
+        units = 0x06..=0xFF;
+    }
+}
+
+wire_duration! {
+    /// The delay from a subevent start to the first response slot, from
+    /// 1.25 ms to 317.5 ms, or none.
+    pub struct ResponseSlotDelay: u8 {
+        unit_us = 1_250;
+        units = 0x01..=0xFE;
+        /// No response slots.
+        const NONE = 0x00;
+    }
+}
+
+wire_duration! {
+    /// The time between response slots, from 0.25 ms to 31.875 ms, or none.
+    pub struct ResponseSlotSpacing: u8 {
+        unit_us = 125;
+        units = 0x02..=0xFF;
+        /// No response slots.
+        const NONE = 0x00;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;
@@ -229,6 +268,27 @@ mod tests {
             format!("{:?}", ScanDuration::CONTINUOUS).as_str(),
             "ScanDuration(CONTINUOUS)"
         );
+        assert_eq!(AdvInterval::from_millis(100).unwrap().as_millis(), Some(100));
+        assert_eq!(
+            AdvInterval::from_duration(core::time::Duration::from_millis(100)),
+            AdvInterval::from_millis(100)
+        );
+        assert_eq!(
+            AdvInterval::from_millis(100).unwrap().as_duration(),
+            Some(core::time::Duration::from_millis(100))
+        );
+        assert_eq!(
+            AdvInterval::from_duration(core::time::Duration::from_nanos(20_000_001)),
+            None,
+            "sub-microsecond durations are rejected"
+        );
+        assert_eq!(
+            AdvInterval::from_duration(core::time::Duration::from_micros(20_001)),
+            None,
+            "non-unit multiples are rejected"
+        );
+        assert_eq!(ScanDuration::CONTINUOUS.as_millis(), None);
+        assert_eq!(ScanDuration::CONTINUOUS.as_duration(), None);
     }
 
     #[test]

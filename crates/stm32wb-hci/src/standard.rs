@@ -89,13 +89,13 @@ standard_command! {
     /// whose `Direct` implementation passes one parameter set per selected PHY.
     #[wire(no_direct)]
     hci_le_extended_create_connection_v2 => LeExtCreateConnV2 {
-        advertising_handle: u8,
-        subevent: u8,
-        initiator_filter_policy: u8,
-        own_address_type: u8,
-        peer_address_type: u8,
+        advertising_handle: crate::aci::ranges::OptionalAdvHandle,
+        subevent: crate::aci::ranges::Subevent,
+        initiator_filter_policy: crate::aci::values::InitiatorFilterPolicy,
+        own_address_type: crate::aci::values::HciOwnAddressType,
+        peer_address_type: crate::aci::values::AddressType,
         peer_address: bt_hci::param::BdAddr,
-        initiating_phys: u8,
+        initiating_phys: crate::aci::flags::InitiatingPhys,
         init_param_phy: [InitParamPhy; 3],
     }
 }
@@ -611,6 +611,43 @@ mod tests {
             let (bytes, len) = encode(&command);
             assert_eq!(bytes[..3], [0x43, 0x20, 58]);
             assert_eq!(len, 61);
+        }
+
+        #[cfg(all(wba_since_1_7_0, any(feature = "stack-wba-full", feature = "stack-wba-link-layer-only")))]
+        #[test]
+        fn extended_create_connection_v2_encodes_typed_parameters() {
+            use crate::aci::durations::{
+                CeLength, ConnInterval, ExtScanInterval, ExtScanWindow, SupervisionTimeout,
+            };
+            use crate::aci::flags::InitiatingPhys;
+            use crate::aci::ranges::{ConnLatency, OptionalAdvHandle, Subevent};
+            use crate::aci::values::{AddressType, HciOwnAddressType, InitiatorFilterPolicy};
+            use crate::standard::{InitParamPhy, LeExtCreateConnV2};
+
+            let phy = InitParamPhy {
+                scan_interval: ExtScanInterval::from_units(0x10).unwrap(),
+                scan_window: ExtScanWindow::from_units(0x10).unwrap(),
+                conn_interval_min: ConnInterval::MIN,
+                conn_interval_max: ConnInterval::MIN,
+                conn_latency: ConnLatency::MIN,
+                supervision_timeout: SupervisionTimeout::from_millis(1000).unwrap(),
+                min_ce_length: CeLength::MIN,
+                max_ce_length: CeLength::MIN,
+            };
+            let command = LeExtCreateConnV2::new(
+                OptionalAdvHandle::NONE,
+                Subevent::NONE,
+                InitiatorFilterPolicy::PeerAddress,
+                HciOwnAddressType::Public,
+                AddressType::Public,
+                BdAddr::new([0; 6]),
+                InitiatingPhys::LE_1M,
+                [phy; 3],
+            );
+            let (bytes, len) = encode(&command);
+            assert_eq!(bytes[2], 60);
+            assert_eq!(bytes[3..5], [0xFF, 0xFF]);
+            assert_eq!(len, 63);
         }
     }
 }

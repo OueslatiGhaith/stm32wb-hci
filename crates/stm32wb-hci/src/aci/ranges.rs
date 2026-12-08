@@ -37,13 +37,6 @@ const MAX_COC_RECONF_RESULT: u16 = 0x000C;
 #[cfg(not(any(wb_before_1_23_0, wba_before_1_7_0)))]
 const MAX_COC_RECONF_RESULT: u16 = 0x0004;
 
-/// The longest direct test packet payload: the BO variant sends at most 37
-/// bytes.
-#[cfg(feature = "stack-hci-adv-scan")]
-const MAX_TEST_DATA_LENGTH: u8 = 0x25;
-#[cfg(not(feature = "stack-hci-adv-scan"))]
-const MAX_TEST_DATA_LENGTH: u8 = 0xFF;
-
 wire_range! {
     /// How many connection events the peripheral may skip, from 0 to 499.
     pub struct ConnLatency: u16 {
@@ -231,10 +224,35 @@ wire_range! {
 }
 
 wire_range! {
-    /// The payload length of direct test packets, up to 255 bytes, or 37 on
-    /// the BO variant.
-    pub struct TestDataLength: u8 {
-        values = 0x00..=MAX_TEST_DATA_LENGTH;
+    /// The identifier of a CIG or BIG, from 0 to 0xEF.
+    pub struct IsoGroupId: u8 {
+        values = 0x00..=0xEF;
+    }
+}
+
+wire_range! {
+    /// The PTA link-loss limit timeout percentage, from 1 to 100.
+    pub struct PtaLimitTimeout: u8 {
+        values = 1..=100;
+    }
+}
+
+wire_range! {
+    /// The number of subevents in periodic advertising with responses, from
+    /// 0 to 0x80.
+    pub struct PeriodicAdvSubeventCount: u8 {
+        values = 0x00..=0x80;
+    }
+}
+
+wire_range! {
+    /// The number of response slots in periodic advertising with responses,
+    /// from 1 to 255 (or `NONE` before STM32WBA 1.11.0).
+    pub struct ResponseSlotCount: u8 {
+        values = 0x01..=0xFF;
+        /// No response slots, on STM32WBA before 1.11.0.
+        #[cfg(wba_before_1_11_0)]
+        const NONE = 0x00;
     }
 }
 
@@ -313,7 +331,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "fw_1_24_0")]
+    #[cfg(wb_since_1_24_0)]
     #[test]
     fn later_releases_have_more_pa_levels() {
         assert_eq!(PaLevel::MAX.get(), 0x23);

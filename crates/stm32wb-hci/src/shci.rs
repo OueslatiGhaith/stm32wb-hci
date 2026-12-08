@@ -42,6 +42,14 @@ wire_values! {
 
 check_shci_statuses!(ShciStatus);
 
+impl core::fmt::Display for ShciStatus {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Debug::fmt(self, f)
+    }
+}
+
+impl core::error::Error for ShciStatus {}
+
 wire_values! {
     /// Error code reported by [`FusGetState`] (`SHCI_FUS_GetState_ErrorCode_t`).
     pub enum FusErrorCode: u8 {
@@ -336,7 +344,8 @@ system_command! {
     /// Unlike every other SHCI command, the leading response byte is the raw
     /// FUS state (`state`) rather than [`ShciStatus`], and `error_code` is
     /// meaningful only when `state == 0xFF` (and omitted when the wireless
-    /// stack rejects the first request with a 1-byte `0xFF`).
+    /// stack rejects the first request with a 1-byte `0xFF`). Use
+    /// [`FusState::kind`] to inspect the classified state and error code.
     SHCI_C2_FUS_GetState => FusGetState {} -> FusState {
         state: u8,
         error_code: Option<OrUnknown<FusErrorCode>>,
@@ -381,15 +390,6 @@ impl FusState {
     /// Whether a FUS upgrade or service operation is in progress (`0x10..=0x3F`).
     pub const fn is_ongoing(self) -> bool {
         matches!(self.state, 0x10..=0x3F)
-    }
-
-    /// Error code of the last FUS operation; only valid when `state == 0xFF`.
-    pub const fn error_code(self) -> Option<OrUnknown<FusErrorCode>> {
-        if self.state == 0xFF {
-            self.error_code
-        } else {
-            None
-        }
     }
 }
 
@@ -858,7 +858,7 @@ system_events! {
     /// Every ST system event the selected target emits. Decode one from the
     /// payload of a system event packet with
     /// [`ShciEvent::from_system_params`].
-    pub enum ShciEvent<'a> {
+    pub enum ShciEvent {
         SHCI_SUB_EVT_CODE_READY => Ready(ReadyEvent),
         SHCI_SUB_EVT_ERROR_NOTIF => ErrorNotif(ErrorNotifEvent),
         SHCI_SUB_EVT_BLE_NVM_RAM_UPDATE => BleNvmRamUpdate(BleNvmRamUpdateEvent),
@@ -894,34 +894,29 @@ mod tests {
         let idle = FusGetState::decode_response(&[0x00, 0x00]).unwrap();
         assert_eq!(idle.kind(), FusStateKind::Idle);
         assert!(!idle.is_ongoing());
-        assert_eq!(idle.error_code(), None);
 
         let ongoing = FusGetState::decode_response(&[0x14, 0x00]).unwrap();
         assert_eq!(ongoing.kind(), FusStateKind::WirelessUpgradeOngoing(0x14));
         assert!(ongoing.is_ongoing());
-        assert_eq!(ongoing.error_code(), None);
 
         let not_running = FusGetState::decode_response(&[0xFE]).unwrap();
         assert_eq!(not_running.kind(), FusStateKind::NotRunning);
-        assert_eq!(not_running.error_code(), None);
 
         // Wireless stack replies with 1-byte 0xFF on the first FUS_GET_STATE.
         let ws_reply = FusGetState::decode_response(&[0xFF]).unwrap();
         assert_eq!(ws_reply.kind(), FusStateKind::Error(None));
-        assert_eq!(ws_reply.error_code(), None);
 
         let err = FusGetState::decode_response(&[0xFF, 0x03]).unwrap();
         assert_eq!(
             err.kind(),
             FusStateKind::Error(Some(OrUnknown::Known(FusErrorCode::ImgNotAuthentic)))
         );
-        assert_eq!(
-            err.error_code(),
-            Some(OrUnknown::Known(FusErrorCode::ImgNotAuthentic))
-        );
 
         let unknown = FusGetState::decode_response(&[0xFF, 0x55]).unwrap();
-        assert_eq!(unknown.error_code(), Some(OrUnknown::Unknown(0x55)));
+        assert_eq!(
+            unknown.kind(),
+            FusStateKind::Error(Some(OrUnknown::Unknown(0x55)))
+        );
 
         assert!(FusGetState::decode_response(&[]).is_err());
         assert!(FusGetState::decode_response(&[0x00, 0x00, 0x00]).is_err());
@@ -1098,7 +1093,7 @@ mod tests {
         assert_eq!(bytes[44], BleCoreVersion::V5_2 as u8);
     }
 
-    #[cfg(feature = "fw_1_24_0")]
+    #[cfg(wb_since_1_24_0)]
     #[test]
     fn ble_init_encodes_every_field_in_order() {
         let command = BleInit::from(BleInitParams {
@@ -1173,6 +1168,49 @@ mod tests {
             ShciEvent::from_system_params(&[0x00, 0x92])
                 .unwrap()
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn shci_event_is_owned_and_exhaustively_matchable_by_ref() {
+        fn decode_owned(bytes: &[u8]) -> ShciEvent {
+            ShciEvent::from_system_params(bytes).unwrap().unwrap()
+        }
+
+        let event = {
+            let buf = [0x00, 0x92, 0x01];
+            decode_owned(&buf)
+        };
+        let is_ready = match &event {
+            ShciEvent::Ready(_) => true,
+            ShciEvent::ErrorNotif(_)
+            | ShciEvent::BleNvmRamUpdate(_)
+            | ShciEvent::ThreadNvmRamUpdate(_)
+            | ShciEvent::NvmStartWrite(_)
+            | ShciEvent::NvmEndWrite(_)
+            | ShciEvent::NvmStartErase(_)
+            | ShciEvent::NvmEndErase(_)
+            | ShciEvent::Concurrent802154(_) => false,
+        };
+        assert!(is_ready);
+    }
+
+    #[test]
+    fn shci_status_and_or_unknown_implement_display_and_error() {
+        extern crate std;
+
+        fn format_error<E: core::error::Error>(error: &E) -> std::string::String {
+            std::format!("{error}")
+        }
+
+        assert_eq!(format_error(&ShciStatus::UnknownCommand), "UnknownCommand");
+        assert_eq!(
+            format_error(&OrUnknown::Known(ShciStatus::InvalidParamsV2)),
+            "InvalidParamsV2"
+        );
+        assert_eq!(
+            format_error(&OrUnknown::<ShciStatus>::Unknown(0x55)),
+            "unknown (0x55)"
         );
     }
 }

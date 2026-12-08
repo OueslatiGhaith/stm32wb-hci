@@ -1,9 +1,10 @@
 //! Hardware abstraction layer commands, in opcode order, and events, in code
 //! order.
 //!
-//! The catalog also rules out commands other ST stacks define in this
-//! group: no STM32WB wireless binary implements `aci_hal_get_link_status_v2`,
-//! `aci_hal_set_sync_event_config`, or `aci_hal_continuous_tx_start`.
+//! Commands specific to STM32WBA (such as `aci_hal_get_link_status_v2`,
+//! `aci_hal_set_sync_event_config`, `aci_hal_continuous_tx_start`, and the
+//! PTA commands) are compiled only when an STM32WBA target that implements
+//! them is selected.
 
 #[allow(unused_imports, reason = "some profiles do not report scan requests")]
 use bt_hci::param::BdAddr;
@@ -14,8 +15,17 @@ use stm32wb_hci_macros::{vendor_command, vendor_event};
     reason = "only some profiles can set the HAL event mask"
 )]
 use crate::aci::flags::HalEventMask;
+#[allow(unused_imports, reason = "PTA commands are STM32WBA-only")]
+use crate::aci::flags::PtaPriorityMask;
 use crate::aci::flags::RadioActivityMask;
+#[allow(unused_imports, reason = "sync event and PTA commands are STM32WBA-only")]
+use crate::aci::ranges::{IsoGroupId, PtaLimitTimeout};
 use crate::aci::ranges::{PaLevel, RadioSlot, RfChannel, Rssi};
+#[allow(
+    unused_imports,
+    reason = "only some STM32WBA profiles support continuous TX, link status v2, or PTA"
+)]
+use crate::aci::values::{ContinuousTxPhy, LinkStateV2, PtaPriorityMode, TestPayload};
 #[allow(
     unused_imports,
     reason = "only some releases and profiles encrypt advertising data"
@@ -268,9 +278,9 @@ vendor_event! {
 vendor_command! {
     /// Start transmitting `pattern` continuously on `rf_channel`.
     aci_hal_continuous_tx_start => HalContinuousTxStart {
-        rf_channel: u8,
-        phy: u8,
-        pattern: u8,
+        rf_channel: RfChannel,
+        phy: ContinuousTxPhy,
+        pattern: TestPayload,
     }
 }
 
@@ -279,9 +289,9 @@ vendor_command! {
     /// handle.
     aci_hal_get_link_status_v2 => HalGetLinkStatusV2 {} -> HalLinkStatusV2 {
         #[wire(wba_before = "1.3.1")]
-        link_status: [u8; 10],
+        link_status: [OrUnknown<LinkStateV2>; 10],
         #[wire(wba_since = "1.3.1")]
-        link_status: [u8; 22],
+        link_status: [OrUnknown<LinkStateV2>; 22],
         #[wire(wba_before = "1.3.1")]
         link_connection_handle: [u16; 10],
         #[wire(wba_since = "1.3.1")]
@@ -292,7 +302,7 @@ vendor_command! {
 vendor_command! {
     /// Enable or disable the packet traffic arbitration (PTA) hardware.
     aci_hal_pta_enable => HalPtaEnable {
-        enable: u8,
+        enable: bool,
     }
 }
 
@@ -300,19 +310,23 @@ vendor_command! {
     /// Set the packet traffic arbitration priority of the events `mode`
     /// selects.
     aci_hal_pta_set_priority => HalPtaSetPriority {
-        mode: u8,
+        mode: PtaPriorityMode,
         handle: u16,
         priority: u32,
-        priority_mask: u32,
+        priority_mask: PtaPriorityMask,
         slots_number: u8,
-        limit_timeout: u8,
+        limit_timeout: PtaLimitTimeout,
     }
 }
 
 vendor_command! {
     /// Configure the [`HalSyncEvent`]s of a CIG or BIG.
+    ///
+    /// `enable_sync`, `enable_cb_trigger`, and `trigger_source` remain raw
+    /// `u8` because STM32CubeWBA releases before 1.8.0 do not document their
+    /// value domains.
     aci_hal_set_sync_event_config => HalSetSyncEventConfig {
-        group_id: u8,
+        group_id: IsoGroupId,
         enable_sync: u8,
         enable_cb_trigger: u8,
         trigger_source: u8,
@@ -383,7 +397,7 @@ mod tests {
         assert_eq!(count.number_of_packets, 0x0403_0201);
     }
 
-    #[cfg(all(feature = "fw_1_24_0", feature = "stack-full-extended"))]
+    #[cfg(all(wb_since_1_24_0, feature = "stack-full-extended"))]
     #[test]
     fn two_byte_counts_encode_and_decode() {
         let command =
@@ -656,5 +670,48 @@ mod tests {
             HalScanReqReportEvent::from_hci_bytes_complete(&[0xC4, 1, 1, 2, 3, 4, 5, 6]).unwrap();
         assert_eq!(report.rssi.known(), Rssi::new(-60));
         assert_eq!(report.peer_address, BdAddr::new([1, 2, 3, 4, 5, 6]));
+    }
+
+    #[cfg(all(feature = "_stm32wba", feature = "stack-wba-full"))]
+    #[test]
+    fn wba_continuous_tx_encodes_typed_parameters() {
+        let (bytes, len) = encode(&HalContinuousTxStart::new(
+            RfChannel::new(19).unwrap(),
+            ContinuousTxPhy::Le2M,
+            TestPayload::Pattern10101010,
+        ));
+        assert_eq!(bytes[3..len], [19, 0x02, 0x02]);
+    }
+
+    #[cfg(all(wba_since_1_10_0, feature = "stack-wba-full"))]
+    #[test]
+    fn wba_pta_commands_encode_typed_parameters() {
+        let (bytes, len) = encode(&HalPtaEnable::new(true));
+        assert_eq!(bytes[3..len], [0x01]);
+
+        let (bytes, len) = encode(&HalPtaSetPriority::new(
+            PtaPriorityMode::Acl,
+            0x0801,
+            0x0000_0005,
+            PtaPriorityMask::FORCED_PRIORITY_HIGH_VALUE | PtaPriorityMask::LINK_LOSS_LIMIT,
+            3,
+            PtaLimitTimeout::new(50).unwrap(),
+        ));
+        assert_eq!(
+            bytes[3..len],
+            [0x02, 0x01, 0x08, 0x05, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 3, 50]
+        );
+    }
+
+    #[cfg(all(feature = "_stm32wba", feature = "stack-wba-full"))]
+    #[test]
+    fn wba_sync_event_config_encodes_typed_group_id() {
+        let (bytes, len) = encode(&HalSetSyncEventConfig::new(
+            IsoGroupId::new(2).unwrap(),
+            1,
+            0,
+            1,
+        ));
+        assert_eq!(bytes[3..len], [2, 1, 0, 1]);
     }
 }
