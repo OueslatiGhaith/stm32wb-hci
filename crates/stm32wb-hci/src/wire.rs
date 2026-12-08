@@ -781,7 +781,6 @@ macro_rules! wire_flags {
     ) => {
         $(#[$attr])*
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-        #[cfg_attr(feature = "defmt", derive(defmt::Format))]
         $vis struct $name($repr);
 
         impl $name {
@@ -883,6 +882,28 @@ macro_rules! wire_flags {
                     f.write_str("empty")?;
                 }
                 f.write_str(")")
+            }
+        }
+
+        #[cfg(feature = "defmt")]
+        impl ::defmt::Format for $name {
+            fn format(&self, f: ::defmt::Formatter) {
+                ::defmt::write!(f, "{=str}(", ::core::stringify!($name));
+                let mut first = true;
+                $(
+                    $(#[cfg($cfg)])?
+                    if self.contains(Self::$flag) {
+                        if !first {
+                            ::defmt::write!(f, " | ");
+                        }
+                        ::defmt::write!(f, "{=str}", ::core::stringify!($flag));
+                        first = false;
+                    }
+                )+
+                if first {
+                    ::defmt::write!(f, "empty");
+                }
+                ::defmt::write!(f, ")");
             }
         }
 
@@ -1022,7 +1043,6 @@ macro_rules! wire_duration {
     ) => {
         $(#[$attr])*
         #[$derive]
-        #[cfg_attr(feature = "defmt", derive(defmt::Format))]
         $vis struct $name($repr);
 
         #[allow(unused_comparisons, clippy::absurd_extreme_comparisons)]
@@ -1116,6 +1136,31 @@ macro_rules! wire_duration {
             }
         }
 
+        #[cfg(feature = "defmt")]
+        impl ::defmt::Format for $name {
+            fn format(&self, f: ::defmt::Formatter) {
+                $(
+                    if *self == Self::$special {
+                        ::defmt::write!(
+                            f,
+                            "{=str}({=str})",
+                            ::core::stringify!($name),
+                            ::core::stringify!($special)
+                        );
+                        return;
+                    }
+                )*
+                match self.as_micros() {
+                    ::core::option::Option::Some(micros) => {
+                        ::defmt::write!(f, "{=str}({=u64} µs)", ::core::stringify!($name), micros);
+                    }
+                    ::core::option::Option::None => {
+                        ::defmt::write!(f, "{=str}({:#x})", ::core::stringify!($name), self.0);
+                    }
+                }
+            }
+        }
+
         impl $crate::wire::HciWireType for $name {
             const WIDTH: usize = ::core::mem::size_of::<$repr>();
             const RANGES: ::core::option::Option<&'static [(i64, i64)]> =
@@ -1202,7 +1247,6 @@ macro_rules! wire_range {
     ) => {
         $(#[$attr])*
         #[$derive]
-        #[cfg_attr(feature = "defmt", derive(defmt::Format))]
         $vis struct $name($repr);
 
         #[allow(unused_comparisons, clippy::absurd_extreme_comparisons)]
@@ -1257,6 +1301,25 @@ macro_rules! wire_range {
                     }
                 )*
                 ::core::write!(f, "{}({})", ::core::stringify!($name), self.0)
+            }
+        }
+
+        #[cfg(feature = "defmt")]
+        impl ::defmt::Format for $name {
+            fn format(&self, f: ::defmt::Formatter) {
+                $(
+                    $(#[cfg($special_cfg)])?
+                    if *self == Self::$special {
+                        ::defmt::write!(
+                            f,
+                            "{=str}({=str})",
+                            ::core::stringify!($name),
+                            ::core::stringify!($special)
+                        );
+                        return;
+                    }
+                )*
+                ::defmt::write!(f, "{=str}({})", ::core::stringify!($name), self.0);
             }
         }
 
