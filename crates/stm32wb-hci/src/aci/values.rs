@@ -1094,13 +1094,25 @@ mod tests {
         assert!(decodes_any::<OrUnknown<bool>>());
     }
 
-    #[cfg(feature = "fw_1_24_0")]
+    #[cfg(wb_since_1_24_0)]
     #[test]
     fn later_releases_have_the_values_they_add() {
+        #[cfg(wb_before_1_25_0)]
         assert_eq!(
             <WarningType as HciWireType>::VALUES,
             Some(&[0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07][..])
         );
+        #[cfg(wb_since_1_25_0)]
+        {
+            assert_eq!(
+                <WarningType as HciWireType>::VALUES,
+                Some(&[0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08][..])
+            );
+            assert_eq!(
+                OrUnknown::<WarningType>::from_hci_bytes_complete(&[0x08]).unwrap(),
+                OrUnknown::Known(WarningType::GattDatabaseSavingIssue)
+            );
+        }
         assert_eq!(
             OrUnknown::<WarningType>::from_hci_bytes_complete(&[0x07]).unwrap(),
             OrUnknown::Known(WarningType::GattBearerNotAllocated)
@@ -1121,13 +1133,13 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "fw_1_24_0", feature = "stack-full-extended"))]
+    #[cfg(all(wb_since_1_24_0, feature = "stack-full-extended"))]
     #[test]
     fn the_full_stack_has_the_offsets_only_it_documents() {
         assert_eq!(ConfigDataOffset::MaxDataLengthExtension.length(), 8);
     }
 
-    #[cfg(all(feature = "fw_1_24_0", feature = "stack-light"))]
+    #[cfg(all(wb_since_1_24_0, feature = "stack-light"))]
     #[test]
     fn other_profiles_lack_the_offsets_only_the_full_stack_documents() {
         assert!(ConfigDataOffset::try_from(0xD1).is_err());

@@ -397,7 +397,7 @@ mod tests {
         assert_eq!(count.number_of_packets, 0x0403_0201);
     }
 
-    #[cfg(all(feature = "fw_1_24_0", feature = "stack-full-extended"))]
+    #[cfg(all(wb_since_1_24_0, feature = "stack-full-extended"))]
     #[test]
     fn two_byte_counts_encode_and_decode() {
         let command =

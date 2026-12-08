@@ -498,7 +498,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "fw_1_24_0")]
+    #[cfg(wb_since_1_24_0)]
     #[test]
     fn later_releases_have_the_flags_they_add() {
         let permissions = SecurityPermissions::SECURE_CONNECTIONS_READ;

@@ -1093,7 +1093,7 @@ mod tests {
         assert_eq!(bytes[44], BleCoreVersion::V5_2 as u8);
     }
 
-    #[cfg(feature = "fw_1_24_0")]
+    #[cfg(wb_since_1_24_0)]
     #[test]
     fn ble_init_encodes_every_field_in_order() {
         let command = BleInit::from(BleInitParams {

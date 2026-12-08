@@ -331,7 +331,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "fw_1_24_0")]
+    #[cfg(wb_since_1_24_0)]
     #[test]
     fn later_releases_have_more_pa_levels() {
         assert_eq!(PaLevel::MAX.get(), 0x23);

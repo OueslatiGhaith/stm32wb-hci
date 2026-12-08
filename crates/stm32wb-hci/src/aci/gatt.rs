@@ -900,7 +900,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "stack-full-extended", feature = "fw_1_24_0"))]
+    #[cfg(all(feature = "stack-full-extended", wb_since_1_23_0))]
     #[test]
     fn enhanced_bearers_report_their_mtu_from_1_23_0() {
         let bearer =
