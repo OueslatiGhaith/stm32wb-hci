@@ -429,7 +429,7 @@ impl WireValue for bool {
 /// declared with it, so decoding never fails on a value the catalog does not
 /// document. It is never a command parameter, which sends only documented
 /// values.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum OrUnknown<T: WireValue> {
     /// A value `T` stands for.
     Known(T),
@@ -973,6 +973,47 @@ macro_rules! wire_duration {
         $vis:vis struct $name:ident: $repr:ident {
             unit_us = $unit:expr;
             units = $min:literal..=$max:expr;
+        }
+    ) => {
+        $crate::wire_duration!(@impl
+            [derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+            $(#[$attr])*
+            $vis struct $name: $repr {
+                unit_us = $unit;
+                units = $min..=$max;
+            }
+        );
+    };
+    (
+        $(#[$attr:meta])*
+        $vis:vis struct $name:ident: $repr:ident {
+            unit_us = $unit:expr;
+            units = $min:literal..=$max:expr;
+            $(
+                $(#[$special_attr:meta])*
+                const $special:ident = $value:expr;
+            )+
+        }
+    ) => {
+        $crate::wire_duration!(@impl
+            [derive(Clone, Copy, PartialEq, Eq, Hash)]
+            $(#[$attr])*
+            $vis struct $name: $repr {
+                unit_us = $unit;
+                units = $min..=$max;
+                $(
+                    $(#[$special_attr])*
+                    const $special = $value;
+                )+
+            }
+        );
+    };
+    (
+        @impl [$derive:meta]
+        $(#[$attr:meta])*
+        $vis:vis struct $name:ident: $repr:ident {
+            unit_us = $unit:expr;
+            units = $min:literal..=$max:expr;
             $(
                 $(#[$special_attr:meta])*
                 const $special:ident = $value:expr;
@@ -980,7 +1021,7 @@ macro_rules! wire_duration {
         }
     ) => {
         $(#[$attr])*
-        #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[$derive]
         #[cfg_attr(feature = "defmt", derive(defmt::Format))]
         $vis struct $name($repr);
 
@@ -1113,6 +1154,45 @@ macro_rules! wire_range {
         $(#[$attr:meta])*
         $vis:vis struct $name:ident: $repr:ident {
             values = $min:literal..=$max:expr;
+        }
+    ) => {
+        $crate::wire_range!(@impl
+            [derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+            $(#[$attr])*
+            $vis struct $name: $repr {
+                values = $min..=$max;
+            }
+        );
+    };
+    (
+        $(#[$attr:meta])*
+        $vis:vis struct $name:ident: $repr:ident {
+            values = $min:literal..=$max:expr;
+            $(
+                $(#[doc = $special_doc:literal])*
+                $(#[cfg($special_cfg:meta)])?
+                const $special:ident = $value:expr;
+            )+
+        }
+    ) => {
+        $crate::wire_range!(@impl
+            [derive(Clone, Copy, PartialEq, Eq, Hash)]
+            $(#[$attr])*
+            $vis struct $name: $repr {
+                values = $min..=$max;
+                $(
+                    $(#[doc = $special_doc])*
+                    $(#[cfg($special_cfg)])?
+                    const $special = $value;
+                )+
+            }
+        );
+    };
+    (
+        @impl [$derive:meta]
+        $(#[$attr:meta])*
+        $vis:vis struct $name:ident: $repr:ident {
+            values = $min:literal..=$max:expr;
             $(
                 $(#[doc = $special_doc:literal])*
                 $(#[cfg($special_cfg:meta)])?
@@ -1121,7 +1201,7 @@ macro_rules! wire_range {
         }
     ) => {
         $(#[$attr])*
-        #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[$derive]
         #[cfg_attr(feature = "defmt", derive(defmt::Format))]
         $vis struct $name($repr);
 
@@ -1479,8 +1559,19 @@ impl AttBearer {
     const LAST_CONNECTION: u16 = 0x0EFF;
 
     /// The unenhanced bearer of the connection `handle`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `handle.raw() > 0x0EFF` (which can occur when `handle` is
+    /// constructed directly or decoded from unchecked HCI bytes rather than
+    /// through [`ConnHandle::new`]).
     pub fn unenhanced(handle: ConnHandle) -> Self {
-        Self(handle.raw())
+        let raw = handle.raw();
+        assert!(
+            raw <= Self::LAST_CONNECTION,
+            "connection handle {raw:#06x} exceeds 0x0EFF"
+        );
+        Self(raw)
     }
 
     /// The enhanced ATT bearer on the L2CAP channel `channel_index`, if the
@@ -1652,15 +1743,6 @@ impl<T: Copy, const MAX_LEN: usize> BoundedArray<T, MAX_LEN> {
         self.len += 1;
         Ok(())
     }
-}
-
-impl<T, const MAX_LEN: usize> BoundedArray<T, MAX_LEN> {
-    /// The elements present on the wire.
-    pub fn as_slice(&self) -> &[T] {
-        // SAFETY: `elements[..self.len]` are always initialized, `MaybeUninit<T>`
-        // has the same layout as `T`, and `self.len <= MAX_LEN`.
-        unsafe { core::slice::from_raw_parts(self.elements.as_ptr().cast::<T>(), self.len) }
-    }
 
     /// Construct a `BoundedArray` from backing storage whose first `len`
     /// elements were initialized directly.
@@ -1674,6 +1756,15 @@ impl<T, const MAX_LEN: usize> BoundedArray<T, MAX_LEN> {
     pub unsafe fn from_uninit(elements: [MaybeUninit<T>; MAX_LEN], len: usize) -> Self {
         debug_assert!(len <= MAX_LEN);
         Self { elements, len }
+    }
+}
+
+impl<T, const MAX_LEN: usize> BoundedArray<T, MAX_LEN> {
+    /// The elements present on the wire.
+    pub fn as_slice(&self) -> &[T] {
+        // SAFETY: `elements[..self.len]` are always initialized, `MaybeUninit<T>`
+        // has the same layout as `T`, and `self.len <= MAX_LEN`.
+        unsafe { core::slice::from_raw_parts(self.elements.as_ptr().cast::<T>(), self.len) }
     }
 }
 
@@ -1788,6 +1879,7 @@ impl<'a, T: HciWireType + FromHciBytes<'a>> Elements<'a, T> {
     /// decodes.
     #[doc(hidden)]
     pub fn decode(data: &'a [u8], count: usize) -> Result<(Self, &'a [u8]), FromHciBytesError> {
+        const { assert!(T::WIDTH > 0, "Elements cannot hold zero-width wire types") };
         let (bytes, rest) = count
             .checked_mul(T::WIDTH)
             .and_then(|len| data.split_at_checked(len))
@@ -1806,6 +1898,7 @@ impl<'a, T: HciWireType + FromHciBytes<'a>> Elements<'a, T> {
 
     /// The number of elements.
     pub fn len(&self) -> usize {
+        const { assert!(T::WIDTH > 0, "Elements cannot hold zero-width wire types") };
         self.bytes.len() / T::WIDTH
     }
 
@@ -2289,5 +2382,28 @@ mod tests {
             AttBearer::LAST_ENHANCED
         );
         assert_eq!(<ConnHandle as HciWireType>::LAST_ENHANCED_BEARER, 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "exceeds 0x0EFF")]
+    fn unenhanced_bearer_rejects_out_of_range_conn_handle() {
+        let _ = AttBearer::unenhanced(ConnHandle(0xEA05));
+    }
+
+    #[test]
+    fn non_sentinel_durations_and_ranges_remain_ordered() {
+        wire_duration! {
+            struct OrderedDuration: u16 {
+                unit_us = 625;
+                units = 1..=100;
+            }
+        }
+        wire_range! {
+            struct OrderedRange: u8 {
+                values = 1..=10;
+            }
+        }
+        assert!(OrderedDuration::MIN < OrderedDuration::MAX);
+        assert!(OrderedRange::MIN < OrderedRange::MAX);
     }
 }

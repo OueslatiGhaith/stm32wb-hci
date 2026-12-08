@@ -690,7 +690,7 @@ pub(crate) fn encoded_command(
             #cfg
             #[doc(hidden)]
             #[repr(transparent)]
-            #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+            #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
             #[cfg_attr(feature = "defmt", derive(defmt::Format))]
             pub struct #wire_params #generics(#params_name #generics);
 
@@ -708,7 +708,7 @@ pub(crate) fn encoded_command(
     Ok(quote! {
         #cfg
         #[doc = #params_doc]
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         #[cfg_attr(feature = "defmt", derive(defmt::Format))]
         pub struct #params_name #generics {
             #(pub #names: #types,)*
@@ -740,7 +740,7 @@ pub(crate) fn encoded_command(
         #cfg
         #(#attrs)*
         #[repr(transparent)]
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         #[cfg_attr(feature = "defmt", derive(defmt::Format))]
         pub struct #name #generics(#wire_params #generics);
 
