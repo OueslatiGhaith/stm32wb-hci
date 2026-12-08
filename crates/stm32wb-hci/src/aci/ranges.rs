@@ -223,6 +223,20 @@ wire_range! {
     }
 }
 
+wire_range! {
+    /// The identifier of a CIG or BIG, from 0 to 0xEF.
+    pub struct IsoGroupId: u8 {
+        values = 0x00..=0xEF;
+    }
+}
+
+wire_range! {
+    /// The PTA link-loss limit timeout percentage, from 1 to 100.
+    pub struct PtaLimitTimeout: u8 {
+        values = 1..=100;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;

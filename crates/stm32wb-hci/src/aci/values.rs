@@ -866,6 +866,68 @@ wire_values! {
     }
 }
 
+wire_values! {
+    /// The PHY used for continuous transmission in `aci_hal_continuous_tx_start`.
+    pub enum ContinuousTxPhy: u8 {
+        /// LE 1M PHY.
+        Le1M = 0x01,
+        /// LE 2M PHY.
+        Le2M = 0x02,
+    }
+}
+
+wire_values! {
+    /// The state of a link reported by `aci_hal_get_link_status_v2`.
+    pub enum LinkStateV2: u8 {
+        /// The link is idle.
+        Idle = 0x00,
+        /// Advertising.
+        Advertising = 0x01,
+        /// Connected in the peripheral role.
+        ConnectedPeripheral = 0x02,
+        /// Scanning.
+        Scanning = 0x03,
+        /// Connected in the central role.
+        ConnectedCentral = 0x05,
+        /// In the direct transmit test.
+        TxTest = 0x06,
+        /// In the direct receive test.
+        RxTest = 0x07,
+        /// Periodic advertising.
+        PeriodicAdvertising = 0x09,
+        /// Synchronized to periodic advertising.
+        PeriodicSync = 0x0A,
+        /// Isochronous broadcast.
+        IsoBroadcast = 0x0B,
+        /// Isochronous sync.
+        IsoSync = 0x0C,
+        /// Isochronous peripheral connection.
+        IsoPeripheralConnection = 0x0D,
+        /// Isochronous central connection.
+        IsoCentralConnection = 0x0E,
+    }
+}
+
+wire_values! {
+    /// The event category configured by `aci_hal_pta_set_priority`.
+    pub enum PtaPriorityMode: u8 {
+        /// Generic priority configuration.
+        Generic = 0x00,
+        /// Priority configuration for ACL events.
+        Acl = 0x02,
+        /// Priority configuration for periodic scan events.
+        PeriodicScan = 0x03,
+        /// Priority configuration for CIG events.
+        Cig = 0x04,
+        /// Priority configuration for BIG events.
+        Big = 0x05,
+        /// Priority configuration for Channel Sounding events in normal mode.
+        CsNormal = 0x06,
+        /// Priority configuration for Channel Sounding events in test mode.
+        CsTest = 0x07,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use bt_hci::{FromHciBytes, FromHciBytesError, WriteHci};

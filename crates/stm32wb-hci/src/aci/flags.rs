@@ -322,6 +322,67 @@ wire_flags! {
     }
 }
 
+wire_flags! {
+    /// Priority configuration mask for `aci_hal_pta_set_priority`.
+    ///
+    /// Bits `0x0000_0004`, `0x0000_0008`, and `0x0000_0010` select different
+    /// fields depending on [`PtaPriorityMode`](crate::aci::values::PtaPriorityMode);
+    /// mode-specific aliases are provided as associated constants.
+    pub struct PtaPriorityMask: u32 {
+        /// Force high priority value (modes 0 to 7).
+        const FORCED_PRIORITY_HIGH_VALUE = 0x0000_0001;
+        /// Force low priority value (modes 0 to 7).
+        const FORCED_PRIORITY_LOW_VALUE = 0x0000_0002;
+        /// Connectable advertising priority (mode 0); also
+        /// [`LINK_LOSS_LIMIT`](Self::LINK_LOSS_LIMIT),
+        /// [`ISO_PROTECT_ALL`](Self::ISO_PROTECT_ALL), and
+        /// [`CS_MULTI_STEPS`](Self::CS_MULTI_STEPS).
+        const GENERIC_CONN_ADV = 0x0000_0004;
+        /// Non-connectable advertising priority (mode 0); also
+        /// [`LINK_MULTI_SLOT`](Self::LINK_MULTI_SLOT) and
+        /// [`ISO_PROTECT_RTN_ONLY`](Self::ISO_PROTECT_RTN_ONLY).
+        const GENERIC_NON_CONN_ADV = 0x0000_0008;
+        /// Scanning priority (mode 0); also
+        /// [`ISO_LINK_LOSS_LIMIT`](Self::ISO_LINK_LOSS_LIMIT).
+        const GENERIC_SCAN = 0x0000_0010;
+        /// Periodic advertising head priority (mode 0).
+        const GENERIC_PER_ADV_HEAD = 0x0000_0020;
+        /// Periodic advertising train priority (mode 0).
+        const GENERIC_PER_ADV_TRAIN = 0x0000_0040;
+        /// BIS broadcast priority (mode 0).
+        const GENERIC_BIS_BROADCAST = 0x0000_0080;
+        /// Periodic sync establishment priority (mode 0).
+        const GENERIC_SYNCING = 0x0000_0100;
+        /// Periodic synced state priority (mode 0).
+        const GENERIC_SYNCED = 0x0000_0200;
+        /// BIS sync priority (mode 0).
+        const GENERIC_BIS_SYNC = 0x0000_0400;
+        /// ACL setup priority (mode 0).
+        const GENERIC_ACL_SETUP = 0x0000_0800;
+        /// CIS setup priority (mode 0).
+        const GENERIC_CIS_SETUP = 0x0000_1000;
+        /// Initiating priority (mode 0).
+        const GENERIC_INITIATING = 0x0000_2000;
+        /// Default priority (mode 0).
+        const GENERIC_DEFAULT_PRIORITY = 0x0000_4000;
+    }
+}
+
+impl PtaPriorityMask {
+    /// Link loss limit configuration (modes 2 and 3).
+    pub const LINK_LOSS_LIMIT: Self = Self::GENERIC_CONN_ADV;
+    /// Multi-slot configuration (modes 2 and 3).
+    pub const LINK_MULTI_SLOT: Self = Self::GENERIC_NON_CONN_ADV;
+    /// Protect all ISO subevents (modes 4 and 5).
+    pub const ISO_PROTECT_ALL: Self = Self::GENERIC_CONN_ADV;
+    /// Protect ISO retransmissions only (modes 4 and 5).
+    pub const ISO_PROTECT_RTN_ONLY: Self = Self::GENERIC_NON_CONN_ADV;
+    /// ISO link loss limit configuration (modes 4 and 5).
+    pub const ISO_LINK_LOSS_LIMIT: Self = Self::GENERIC_SCAN;
+    /// Channel Sounding multi-step configuration (modes 6 and 7).
+    pub const CS_MULTI_STEPS: Self = Self::GENERIC_CONN_ADV;
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;
