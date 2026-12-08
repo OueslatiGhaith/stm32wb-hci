@@ -750,7 +750,7 @@ pub fn standard_events_enum(input: TokenStream) -> TokenStream {
 /// ```ignore
 /// system_events! {
 ///     /// Every ST system event of the selected target.
-///     pub enum ShciEvent<'a> {
+///     pub enum ShciEvent {
 ///         SHCI_SUB_EVT_CODE_READY => Ready(ReadyEvent),
 ///         // ...
 ///     }

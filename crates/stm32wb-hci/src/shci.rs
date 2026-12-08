@@ -858,7 +858,7 @@ system_events! {
     /// Every ST system event the selected target emits. Decode one from the
     /// payload of a system event packet with
     /// [`ShciEvent::from_system_params`].
-    pub enum ShciEvent<'a> {
+    pub enum ShciEvent {
         SHCI_SUB_EVT_CODE_READY => Ready(ReadyEvent),
         SHCI_SUB_EVT_ERROR_NOTIF => ErrorNotif(ErrorNotifEvent),
         SHCI_SUB_EVT_BLE_NVM_RAM_UPDATE => BleNvmRamUpdate(BleNvmRamUpdateEvent),
@@ -1174,5 +1174,29 @@ mod tests {
                 .unwrap()
                 .is_err()
         );
+    }
+
+    #[test]
+    fn shci_event_is_owned_and_exhaustively_matchable_by_ref() {
+        fn decode_owned(bytes: &[u8]) -> ShciEvent {
+            ShciEvent::from_system_params(bytes).unwrap().unwrap()
+        }
+
+        let event = {
+            let buf = [0x00, 0x92, 0x01];
+            decode_owned(&buf)
+        };
+        let is_ready = match &event {
+            ShciEvent::Ready(_) => true,
+            ShciEvent::ErrorNotif(_)
+            | ShciEvent::BleNvmRamUpdate(_)
+            | ShciEvent::ThreadNvmRamUpdate(_)
+            | ShciEvent::NvmStartWrite(_)
+            | ShciEvent::NvmEndWrite(_)
+            | ShciEvent::NvmStartErase(_)
+            | ShciEvent::NvmEndErase(_)
+            | ShciEvent::Concurrent802154(_) => false,
+        };
+        assert!(is_ready);
     }
 }
