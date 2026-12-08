@@ -336,7 +336,8 @@ system_command! {
     /// Unlike every other SHCI command, the leading response byte is the raw
     /// FUS state (`state`) rather than [`ShciStatus`], and `error_code` is
     /// meaningful only when `state == 0xFF` (and omitted when the wireless
-    /// stack rejects the first request with a 1-byte `0xFF`).
+    /// stack rejects the first request with a 1-byte `0xFF`). Use
+    /// [`FusState::kind`] to inspect the classified state and error code.
     SHCI_C2_FUS_GetState => FusGetState {} -> FusState {
         state: u8,
         error_code: Option<OrUnknown<FusErrorCode>>,
@@ -381,15 +382,6 @@ impl FusState {
     /// Whether a FUS upgrade or service operation is in progress (`0x10..=0x3F`).
     pub const fn is_ongoing(self) -> bool {
         matches!(self.state, 0x10..=0x3F)
-    }
-
-    /// Error code of the last FUS operation; only valid when `state == 0xFF`.
-    pub const fn error_code(self) -> Option<OrUnknown<FusErrorCode>> {
-        if self.state == 0xFF {
-            self.error_code
-        } else {
-            None
-        }
     }
 }
 
@@ -894,34 +886,29 @@ mod tests {
         let idle = FusGetState::decode_response(&[0x00, 0x00]).unwrap();
         assert_eq!(idle.kind(), FusStateKind::Idle);
         assert!(!idle.is_ongoing());
-        assert_eq!(idle.error_code(), None);
 
         let ongoing = FusGetState::decode_response(&[0x14, 0x00]).unwrap();
         assert_eq!(ongoing.kind(), FusStateKind::WirelessUpgradeOngoing(0x14));
         assert!(ongoing.is_ongoing());
-        assert_eq!(ongoing.error_code(), None);
 
         let not_running = FusGetState::decode_response(&[0xFE]).unwrap();
         assert_eq!(not_running.kind(), FusStateKind::NotRunning);
-        assert_eq!(not_running.error_code(), None);
 
         // Wireless stack replies with 1-byte 0xFF on the first FUS_GET_STATE.
         let ws_reply = FusGetState::decode_response(&[0xFF]).unwrap();
         assert_eq!(ws_reply.kind(), FusStateKind::Error(None));
-        assert_eq!(ws_reply.error_code(), None);
 
         let err = FusGetState::decode_response(&[0xFF, 0x03]).unwrap();
         assert_eq!(
             err.kind(),
             FusStateKind::Error(Some(OrUnknown::Known(FusErrorCode::ImgNotAuthentic)))
         );
-        assert_eq!(
-            err.error_code(),
-            Some(OrUnknown::Known(FusErrorCode::ImgNotAuthentic))
-        );
 
         let unknown = FusGetState::decode_response(&[0xFF, 0x55]).unwrap();
-        assert_eq!(unknown.error_code(), Some(OrUnknown::Unknown(0x55)));
+        assert_eq!(
+            unknown.kind(),
+            FusStateKind::Error(Some(OrUnknown::Unknown(0x55)))
+        );
 
         assert!(FusGetState::decode_response(&[]).is_err());
         assert!(FusGetState::decode_response(&[0x00, 0x00, 0x00]).is_err());
