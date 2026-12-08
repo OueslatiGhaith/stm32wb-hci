@@ -427,20 +427,26 @@ impl<'d> ControllerAdapter<'d> {
         use bt_hci::cmd::Error as CmdError;
         use bt_hci::param::Error as ParamError;
 
+        let mut packet = [0u8; size_of::<CmdSerial>()];
+        let packet_len = {
+            let mut writer = &mut packet[..];
+            WithIndicator::new(cmd)
+                .write_hci(&mut writer)
+                .map_err(|_| CmdError::Io(embedded_io::ErrorKind::WriteZero))?;
+            size_of::<CmdSerial>() - writer.len()
+        };
+
         let guard = self.grab_slot(C::OPCODE).await;
 
-        let mut ret = Ok(());
         self.hw_ipcc_ble_cmd_channel
             .lock()
             .await
             .send(|| unsafe {
-                ret = WithIndicator::new(cmd)
-                    .write_hci(CmdPacket::writer(BLE_CMD_BUFFER.as_mut_ptr()))
-                    .map_err(CmdError::Io);
+                let mut writer = CmdPacket::writer(BLE_CMD_BUFFER.as_mut_ptr());
+                let _ = embedded_io::Write::write_all(&mut writer, &packet[..packet_len]);
+                let _ = embedded_io::Write::flush(&mut writer);
             })
             .await;
-
-        ret?;
 
         let evt = self
             .signal
@@ -468,17 +474,24 @@ impl<'d> bt_hci::controller::Controller for ControllerAdapter<'d> {
         &self,
         packet: &bt_hci::data::AclPacket<'_>,
     ) -> Result<(), Self::Error> {
-        let mut ret = Ok(());
+        let mut buf = [0u8; MAX_ACL_SERIAL_LEN];
+        let len = {
+            let mut writer = &mut buf[..];
+            WithIndicator::new(packet)
+                .write_hci(&mut writer)
+                .map_err(|_| embedded_io::ErrorKind::WriteZero)?;
+            MAX_ACL_SERIAL_LEN - writer.len()
+        };
         self.hw_ipcc_hci_acl_data_channel
             .lock()
             .await
             .send(|| unsafe {
-                ret = WithIndicator::new(packet).write_hci(AclDataPacket::writer(
-                    HCI_ACL_DATA_BUFFER.as_mut_ptr().cast(),
-                ));
+                let mut writer = AclDataPacket::writer(HCI_ACL_DATA_BUFFER.as_mut_ptr().cast());
+                let _ = embedded_io::Write::write_all(&mut writer, &buf[..len]);
+                let _ = embedded_io::Write::flush(&mut writer);
             })
             .await;
-        ret
+        Ok(())
     }
 
     // The BLE stack carries neither isochronous nor synchronous data.
@@ -862,7 +875,7 @@ impl CmdPacket {
 
         VolatileWriter {
             start: p_cmd_serial,
-            len: 255,
+            len: size_of::<CmdSerial>(),
         }
     }
 }
@@ -910,13 +923,15 @@ struct AclDataPacket {
     acl_data_serial: AclDataSerial,
 }
 
+const MAX_ACL_SERIAL_LEN: usize = 5 + 251;
+
 impl AclDataPacket {
     /// Write the indicator, header and data of an ACL packet after the
     /// buffer's list header, as far as the 251 data bytes the buffer holds.
     unsafe fn writer(buf: *mut AclDataPacket) -> VolatileWriter {
         VolatileWriter {
             start: (buf as *mut u8).add(size_of::<LinkedListNode>()),
-            len: 5 + 251,
+            len: MAX_ACL_SERIAL_LEN,
         }
     }
 }
