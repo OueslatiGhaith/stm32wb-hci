@@ -609,6 +609,7 @@ impl Catalog {
                 .chain(command.names.iter().map(|named| &named.releases))
                 .chain(command.availability.iter().map(|entry| &entry.releases))
                 .chain(command.direct.iter().map(|entry| &entry.releases))
+                .chain(command.domains.iter().map(|entry| &entry.releases))
             {
                 check_range(*range, &label)?;
             }
@@ -740,6 +741,7 @@ impl Catalog {
                 .iter()
                 .chain(event.names.iter().map(|named| &named.releases))
                 .chain(event.availability.iter().map(|entry| &entry.releases))
+                .chain(event.domains.iter().map(|entry| &entry.releases))
             {
                 check_range(*range, &label)?;
             }

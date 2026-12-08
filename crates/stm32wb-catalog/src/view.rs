@@ -75,12 +75,7 @@ impl<'a> TargetView<'a> {
         annotations: &'a Annotations,
         target: Target,
     ) -> Result<Self, Error> {
-        if !catalog.versions().any(|release| release == target.release) {
-            return Err(Error::invalid(format!(
-                "the catalog does not describe Cube release {}",
-                target.release
-            )));
-        }
+        validate_target(catalog, target)?;
         annotations.audit(catalog)?;
         Ok(Self {
             catalog,
@@ -132,16 +127,7 @@ impl<'a> TargetView<'a> {
 impl Bundled {
     /// The view of one target over annotations audited when `self` was built.
     pub fn view(&self, target: Target) -> Result<TargetView<'_>, Error> {
-        if !self
-            .catalog
-            .versions()
-            .any(|release| release == target.release)
-        {
-            return Err(Error::invalid(format!(
-                "the catalog does not describe Cube release {}",
-                target.release
-            )));
-        }
+        validate_target(&self.catalog, target)?;
         Ok(TargetView {
             catalog: &self.catalog,
             annotations: &self.annotations,
@@ -149,43 +135,114 @@ impl Bundled {
         })
     }
 
-    /// One target for each distinct interface, i.e. set of resolved commands
-    /// and events: the first in release, then profile, order. Every other
-    /// target compiles exactly the same declarations as its representative.
+    /// One target for each distinct interface, i.e. set of resolved commands,
+    /// events, documented domains, and status codes: the first in release, then
+    /// profile, order. Every other target compiles exactly the same
+    /// declarations as its representative.
     pub fn distinct_targets(&self) -> Vec<Target> {
         let mut seen = std::collections::BTreeSet::new();
         let mut representatives = Vec::new();
+        let annotation = |provenance: Provenance<'_>| match provenance {
+            Provenance::Extracted => 0,
+            Provenance::Annotated(annotation) => ptr(annotation),
+        };
         for (release, profile) in self.catalog.targets() {
-            {
-                let target = Target { release, profile };
-                let view = self.view(target).expect("release comes from the catalog");
-                let annotation = |provenance: Provenance<'_>| match provenance {
-                    Provenance::Extracted => 0,
-                    Provenance::Annotated(annotation) => ptr(annotation),
-                };
-                let commands = view.commands().map(|command| {
-                    [
-                        ptr(command.definition),
-                        command.direct.map_or(0, ptr),
-                        annotation(command.params.provenance),
-                        command
-                            .returns
-                            .map_or(0, |returns| annotation(returns.provenance)),
-                        command.excluded.map_or(0, ptr),
-                    ]
-                });
-                let events = view.events().map(|event| {
-                    [
-                        ptr(event.definition),
-                        0,
-                        annotation(event.payload.provenance),
-                        0,
-                        event.excluded.map_or(0, ptr),
-                    ]
-                });
-                if seen.insert(commands.chain(events).collect::<Vec<_>>()) {
-                    representatives.push(target);
+            let target = Target { release, profile };
+            let view = self.view(target).expect("target comes from the catalog");
+            let mut key = Vec::new();
+
+            for command in view.commands() {
+                key.push([
+                    1,
+                    ptr(command.definition),
+                    command.name.as_ptr() as usize,
+                    command.direct.map_or(0, ptr),
+                    annotation(command.params.provenance),
+                    command
+                        .returns
+                        .map_or(0, |returns| annotation(returns.provenance)),
+                    command.excluded.map_or(0, ptr),
+                ]);
+                for domain in command
+                    .command
+                    .domains
+                    .iter()
+                    .filter(|domain| domain.releases.contains(release))
+                {
+                    key.push([2, ptr(domain), 0, 0, 0, 0, 0]);
+                    for item in domain
+                        .domain
+                        .items(profile)
+                        .expect("validated catalog domain")
+                    {
+                        key.push([3, ptr(item), 0, 0, 0, 0, 0]);
+                    }
                 }
+            }
+
+            for event in view.events() {
+                key.push([
+                    4,
+                    ptr(event.definition),
+                    event.name.as_ptr() as usize,
+                    0,
+                    annotation(event.payload.provenance),
+                    0,
+                    event.excluded.map_or(0, ptr),
+                ]);
+                for domain in event
+                    .event
+                    .domains
+                    .iter()
+                    .filter(|domain| domain.releases.contains(release))
+                {
+                    key.push([5, ptr(domain), 0, 0, 0, 0, 0]);
+                    for item in domain
+                        .domain
+                        .items(profile)
+                        .expect("validated catalog domain")
+                    {
+                        key.push([6, ptr(item), 0, 0, 0, 0, 0]);
+                    }
+                }
+            }
+
+            for domain in self
+                .catalog
+                .struct_domains
+                .iter()
+                .filter(|domain| domain.releases.contains(release))
+            {
+                key.push([7, ptr(domain), 0, 0, 0, 0, 0]);
+                for item in domain
+                    .domain
+                    .items(profile)
+                    .expect("validated catalog struct domain")
+                {
+                    key.push([8, ptr(item), 0, 0, 0, 0, 0]);
+                }
+            }
+
+            for status in self
+                .catalog
+                .statuses
+                .iter()
+                .filter(|status| status.releases.contains(release))
+            {
+                key.push([9, ptr(status), 0, 0, 0, 0, 0]);
+            }
+
+            for status in self
+                .catalog
+                .shci_statuses
+                .iter()
+                .filter(|status| status.releases.contains(release))
+            {
+                key.push([10, ptr(status), 0, 0, 0, 0, 0]);
+            }
+
+            if seen.insert(key) {
+                representatives.push(target);
             }
         }
         representatives
@@ -288,6 +345,25 @@ impl Bundled {
 
         representatives
     }
+}
+
+fn validate_target(catalog: &Catalog, target: Target) -> Result<(), Error> {
+    if !catalog.versions().any(|release| release == target.release) {
+        return Err(Error::invalid(format!(
+            "the catalog does not describe Cube release {}",
+            target.release
+        )));
+    }
+    if !catalog
+        .profiles_in(target.release)
+        .contains(&target.profile)
+    {
+        return Err(Error::invalid(format!(
+            "the catalog does not describe profile {} in Cube release {}",
+            target.profile, target.release
+        )));
+    }
+    Ok(())
 }
 
 /// Identity of a catalog or annotation item, stable for one process.

@@ -296,13 +296,15 @@ fn join_items(
 
 /// The inclusive range of values a scalar holds.
 fn scalar_range(scalar: Scalar) -> (i64, i64) {
-    let bits = 8 * u32::from(scalar.width());
-    if scalar.is_signed() {
-        (-(1 << (bits - 1)), (1 << (bits - 1)) - 1)
-    } else if bits == 64 {
-        (0, i64::MAX)
-    } else {
-        (0, (1 << bits) - 1)
+    match scalar {
+        Scalar::I8 => (i64::from(i8::MIN), i64::from(i8::MAX)),
+        Scalar::I16 => (i64::from(i16::MIN), i64::from(i16::MAX)),
+        Scalar::I32 => (i64::from(i32::MIN), i64::from(i32::MAX)),
+        Scalar::I64 => (i64::MIN, i64::MAX),
+        Scalar::U8 => (0, i64::from(u8::MAX)),
+        Scalar::U16 => (0, i64::from(u16::MAX)),
+        Scalar::U32 => (0, i64::from(u32::MAX)),
+        Scalar::U64 => (0, i64::MAX),
     }
 }
 
@@ -325,14 +327,12 @@ fn value_range_and_name(ty: &FieldType) -> Option<(i64, i64, String)> {
             element: Element::Scalar(Scalar::U8),
             len: len @ 1..=8,
         } => {
-            let (min, max) = scalar_range(match len {
-                1 => Scalar::U8,
-                2 => Scalar::U16,
-                3 | 4 => Scalar::U32,
-                _ => Scalar::U64,
-            });
-            let max = if *len == 3 { (1 << 24) - 1 } else { max };
-            (min, max, format!("[u8; {len}]"))
+            let max = if *len == 8 {
+                i64::MAX
+            } else {
+                (1i64 << (8 * u32::from(*len))) - 1
+            };
+            (0, max, format!("[u8; {len}]"))
         }
         // The values of any other array of integers are those of each element.
         FieldType::Array {
@@ -393,7 +393,9 @@ pub(crate) fn validate_domain(layout: &Layout, domain: &MemberDomain) -> Result<
             )));
         }
         if domain.domain.kind == DomainKind::Flags
-            && (item.first != item.last || (item.first != 0 && item.first & (item.first - 1) != 0))
+            && (item.first != item.last
+                || item.first < 0
+                || (item.first != 0 && item.first & (item.first - 1) != 0))
         {
             return Err(Error::invalid(format!(
                 "{member} documents the flag {item}, which is not a single bit"
@@ -476,7 +478,7 @@ impl Domain {
     /// `otherwise` is accepted when no item restricted to some profiles is.
     /// A label naming any other condition, other than the [`NOTES`], is an
     /// error rather than a guess.
-    fn items(&self, profile: Profile) -> Result<Vec<&DomainItem>, String> {
+    pub(crate) fn items(&self, profile: Profile) -> Result<Vec<&DomainItem>, String> {
         let mut items = Vec::new();
         let mut otherwise = Vec::new();
         let mut restricted = false;
