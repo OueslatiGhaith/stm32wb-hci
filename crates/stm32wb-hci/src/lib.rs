@@ -49,7 +49,6 @@ stm32wb_hci_macros::check_target!();
 pub mod aci;
 #[cfg(feature = "_ble")]
 pub mod adv_data;
-#[doc(hidden)]
 pub mod catalog;
 #[cfg(all(feature = "direct", feature = "_stm32wba"))]
 pub mod direct;

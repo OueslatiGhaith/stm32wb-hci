@@ -64,7 +64,11 @@ below, for commands to complete:
 use bt_hci::cmd::controller_baseband::Reset;
 use bt_hci::controller::{Controller, ControllerCmdSync};
 use stm32wb_hci::aci::{
-    flags::Role, gap::GapInit, gatt::GattInit, hal::HalWriteConfigData, values::Privacy,
+    flags::Role,
+    gap::GapInit,
+    gatt::GattInit,
+    hal::HalWriteConfigData,
+    values::{ConfigDataOffset, Privacy},
 };
 
 join(
@@ -79,9 +83,10 @@ join(
         let response = ble.exec(&Reset::new()).await;
         defmt::info!("reset: {}", response.is_ok());
 
-        // Offset 0x00 holds the public address, least significant byte first.
+        // The public address, least significant byte first.
         let public_address = [0xE7, 0xCA, 0x10, 0x01, 0x00, 0xE1];
-        let command = HalWriteConfigData::try_new(0x00, &public_address).unwrap();
+        let command =
+            HalWriteConfigData::entry(ConfigDataOffset::PublicAddress, &public_address).unwrap();
         let response = ble.exec(&command).await;
         defmt::info!("write config data: {}", response.is_ok());
 

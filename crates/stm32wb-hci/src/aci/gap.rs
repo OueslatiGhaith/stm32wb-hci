@@ -1200,7 +1200,7 @@ vendor_command! {
         peer_address_type: u8,
         peer_address: BdAddr,
         adv_filter_policy: u8,
-        adv_tx_power: u8,
+        adv_tx_power: TxPower,
         primary_adv_phy: u8,
         secondary_adv_max_skip: u8,
         secondary_adv_phy: u8,

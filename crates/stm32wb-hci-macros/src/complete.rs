@@ -102,6 +102,7 @@ pub fn expand(catalogs: &[&Bundled]) -> Result<TokenStream, Error> {
     Ok(quote! {
         /// Implemented by the marker of each catalog entry a declaration
         /// covers, on the targets it covers.
+        #[doc(hidden)]
         #[diagnostic::on_unimplemented(
             message = "the catalog lists `{Self}` for the selected target, but nothing declares it",
             label = "no vendor_command!, system_command!, standard_command!, standard_commands! entry, vendor_event!, system_event!, standard_event!, or standard_events! entry declares `{Self}` for this target",
@@ -110,6 +111,7 @@ pub fn expand(catalogs: &[&Bundled]) -> Result<TokenStream, Error> {
         pub trait Declared {}
 
         #(
+            #[doc(hidden)]
             #[allow(non_camel_case_types, missing_docs)]
             pub struct #markers;
         )*
@@ -118,6 +120,7 @@ pub fn expand(catalogs: &[&Bundled]) -> Result<TokenStream, Error> {
 
         /// Implemented by the marker of each STM32WBA catalog command that has
         /// a `Direct` implementation, on the targets it covers.
+        #[doc(hidden)]
         #[cfg(all(feature = "direct", feature = "_stm32wba"))]
         #[diagnostic::on_unimplemented(
             message = "the STM32WBA catalog lists `{Self}` for the selected target, but nothing implements `Direct` for it",
