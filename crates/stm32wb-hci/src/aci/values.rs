@@ -690,16 +690,6 @@ wire_values! {
 }
 
 wire_values! {
-    /// Whether a write without response is signed.
-    pub enum SignedWriteMode: u8 {
-        /// An unsigned write.
-        Unsigned = 0x00,
-        /// A signed write.
-        Signed = 0x01,
-    }
-}
-
-wire_values! {
     /// Whether to encrypt or decrypt Encrypted Advertising Data.
     pub enum EadMode: u8 {
         /// Encrypt.
@@ -767,16 +757,6 @@ wire_values! {
         /// A resolvable private address if the resolving list has one,
         /// otherwise the random address.
         ResolvableOrRandom = 0x03,
-    }
-}
-
-wire_values! {
-    /// Which private key computes a Diffie-Hellman key.
-    pub enum DhkeyPrivateKey: u8 {
-        /// The generated private key.
-        Generated = 0x00,
-        /// The debug private key.
-        Debug = 0x01,
     }
 }
 

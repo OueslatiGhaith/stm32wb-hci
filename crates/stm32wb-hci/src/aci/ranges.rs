@@ -37,13 +37,6 @@ const MAX_COC_RECONF_RESULT: u16 = 0x000C;
 #[cfg(not(any(wb_before_1_23_0, wba_before_1_7_0)))]
 const MAX_COC_RECONF_RESULT: u16 = 0x0004;
 
-/// The longest direct test packet payload: the BO variant sends at most 37
-/// bytes.
-#[cfg(feature = "stack-hci-adv-scan")]
-const MAX_TEST_DATA_LENGTH: u8 = 0x25;
-#[cfg(not(feature = "stack-hci-adv-scan"))]
-const MAX_TEST_DATA_LENGTH: u8 = 0xFF;
-
 wire_range! {
     /// How many connection events the peripheral may skip, from 0 to 499.
     pub struct ConnLatency: u16 {
@@ -227,14 +220,6 @@ wire_range! {
     /// 0x0C before STM32WB 1.23.0 and STM32WBA 1.7.0, and 4 from them.
     pub struct CocReconfResult: u16 {
         values = 0x0000..=MAX_COC_RECONF_RESULT;
-    }
-}
-
-wire_range! {
-    /// The payload length of direct test packets, up to 255 bytes, or 37 on
-    /// the BO variant.
-    pub struct TestDataLength: u8 {
-        values = 0x00..=MAX_TEST_DATA_LENGTH;
     }
 }
 

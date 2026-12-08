@@ -105,7 +105,7 @@ pub fn expand(catalogs: &[&Bundled]) -> Result<TokenStream, Error> {
         #[doc(hidden)]
         #[diagnostic::on_unimplemented(
             message = "the catalog lists `{Self}` for the selected target, but nothing declares it",
-            label = "no vendor_command!, system_command!, standard_command!, standard_commands! entry, vendor_event!, system_event!, standard_event!, or standard_events! entry declares `{Self}` for this target",
+            label = "no vendor_command!, system_command!, standard_command!, standard_commands! entry, vendor_event!, system_event!, or standard_events! entry declares `{Self}` for this target",
             note = "declare it in the module of its group, or check the since/before bounds of an existing declaration"
         )]
         pub trait Declared {}
@@ -190,8 +190,8 @@ fn platform_checks(bundled: &Bundled) -> Result<(Vec<&str>, TokenStream), Error>
             }
             Kind::Event => {
                 format!(
-                    "Requires a `vendor_event!`, `system_event!`, `standard_event!`, or \
-                     `standard_events!` entry declaring `{entry}`."
+                    "Requires a `vendor_event!`, `system_event!`, or `standard_events!` entry \
+                     declaring `{entry}`."
                 )
             }
         };

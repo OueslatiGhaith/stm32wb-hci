@@ -487,30 +487,6 @@ pub fn system_event(input: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Declare a Bluetooth Core event bt-hci lacks from its generated C name.
-///
-/// The declaration is checked and generated as for [`vendor_event!`], but
-/// implements bt-hci's `LeEventParams` with the catalog's subevent code for
-/// an LE meta event, or `EventParams` with its event code for any other, so
-/// bt-hci decodes it like its own. Every other Core event is listed in
-/// [`standard_events!`] with bt-hci's type.
-///
-/// ```ignore
-/// standard_event! {
-///     /// A Channel Sounding test ended.
-///     hci_le_cs_test_end_complete_event => LeCsTestEndComplete {
-///         status: u8,
-///     }
-/// }
-/// ```
-#[proc_macro]
-pub fn standard_event(input: TokenStream) -> TokenStream {
-    let input = syn::parse_macro_input!(input as event::Input);
-    event::expand(input, command::Channel::Standard)
-        .unwrap_or_else(syn::Error::into_compile_error)
-        .into()
-}
-
 /// Require a declaration of every vendor and system command and event the
 /// catalog lists for the selected target.
 ///
@@ -712,31 +688,6 @@ pub fn att_bearer_range(input: TokenStream) -> TokenStream {
 pub fn vendor_events(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as dispatch::Input);
     dispatch::expand(input, command::Channel::Vendor)
-        .unwrap_or_else(syn::Error::into_compile_error)
-        .into()
-}
-
-/// Declare an enum of the Bluetooth Core events [`standard_event!`] declares
-/// that the selected target emits.
-///
-/// The variants are checked as for [`vendor_events!`], against the types
-/// [`standard_event!`] declares, but need not cover every Core event: bt-hci
-/// decodes the others. `from_packet` decodes an event packet into the variant
-/// its event code, or LE meta subevent code, selects.
-///
-/// ```ignore
-/// standard_events_enum! {
-///     /// The Core events bt-hci does not decode as the catalog lists them.
-///     pub enum StandardEvent<'a> {
-///         hci_le_cs_test_end_complete_event => LeCsTestEndComplete(LeCsTestEndComplete),
-///         // ...
-///     }
-/// }
-/// ```
-#[proc_macro]
-pub fn standard_events_enum(input: TokenStream) -> TokenStream {
-    let input = syn::parse_macro_input!(input as dispatch::Input);
-    dispatch::expand(input, command::Channel::Standard)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
