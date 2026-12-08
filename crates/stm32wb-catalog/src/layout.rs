@@ -294,35 +294,63 @@ pub struct Envelope {
 
 /// Fixed width of a structure, validating that it contains no variable parts.
 pub fn struct_width(name: &str, structs: &Structs) -> Result<u16, Error> {
+    let mut visiting = Vec::new();
+    struct_width_inner(name, structs, &mut visiting)
+}
+
+fn struct_width_inner<'a>(
+    name: &'a str,
+    structs: &'a Structs,
+    visiting: &mut Vec<&'a str>,
+) -> Result<u16, Error> {
+    if visiting.contains(&name) {
+        return Err(Error::invalid(format!("structure {name} is recursive")));
+    }
     let fields = structs
         .get(name)
         .ok_or_else(|| Error::invalid(format!("structure {name} is not defined")))?;
+    visiting.push(name);
     let mut width = 0u16;
     for field in fields {
         let field_width = match &field.ty {
             FieldType::Scalar(scalar) => scalar.width(),
-            FieldType::Struct(inner) if inner != name => struct_width(inner, structs)?,
-            FieldType::Array { element, len } => element_width(element, structs)?
+            FieldType::Struct(inner) => struct_width_inner(inner, structs, visiting)?,
+            FieldType::Array { element, len } => element_width_inner(element, structs, visiting)?
                 .checked_mul(*len)
                 .ok_or_else(|| Error::invalid(format!("{name}.{} overflows", field.name)))?,
             _ => {
+                visiting.pop();
                 return Err(Error::invalid(format!(
                     "structure {name} field {} is not fixed-width",
                     field.name
                 )));
             }
         };
-        width = width
-            .checked_add(field_width)
-            .ok_or_else(|| Error::invalid(format!("structure {name} overflows")))?;
+        width = match width.checked_add(field_width) {
+            Some(width) => width,
+            None => {
+                visiting.pop();
+                return Err(Error::invalid(format!("structure {name} overflows")));
+            }
+        };
     }
+    visiting.pop();
     Ok(width)
 }
 
 pub fn element_width(element: &Element, structs: &Structs) -> Result<u16, Error> {
+    let mut visiting = Vec::new();
+    element_width_inner(element, structs, &mut visiting)
+}
+
+fn element_width_inner<'a>(
+    element: &'a Element,
+    structs: &'a Structs,
+    visiting: &mut Vec<&'a str>,
+) -> Result<u16, Error> {
     match element {
         Element::Scalar(scalar) => Ok(scalar.width()),
-        Element::Struct(name) => struct_width(name, structs),
+        Element::Struct(name) => struct_width_inner(name, structs, visiting),
     }
 }
 

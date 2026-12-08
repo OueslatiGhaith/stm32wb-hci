@@ -143,7 +143,9 @@ pub(crate) fn return_struct(
                 });
                 stmts.push(quote! {
                     let start = filled;
-                    filled += #len;
+                    filled = filled
+                        .checked_add(#len)
+                        .ok_or(::bt_hci::ReadHciError::BufferTooSmall)?;
                     reader
                         .read_exact(
                             buf.get_mut(start..filled)
@@ -170,13 +172,27 @@ pub(crate) fn return_struct(
                             format_ident!("{}", scalar.name()),
                         ));
                     }
-                    Slot::Elements { field, element, .. } => {
+                    Slot::Elements {
+                        field,
+                        capacity,
+                        element,
+                    } => {
                         flush_fixed(&mut stmts, &mut fixed_len, &mut counts);
                         let count = count_of(field);
+                        let capacity = usize::from(*capacity);
                         let width = usize::from(element.width());
                         stmts.push(quote! {
+                            let __count = usize::from(#count);
+                            if __count > #capacity {
+                                return Err(::bt_hci::ReadHciError::InvalidValue);
+                            }
                             let start = filled;
-                            filled += usize::from(#count) * #width;
+                            let __byte_len = __count
+                                .checked_mul(#width)
+                                .ok_or(::bt_hci::ReadHciError::InvalidValue)?;
+                            filled = filled
+                                .checked_add(__byte_len)
+                                .ok_or(::bt_hci::ReadHciError::InvalidValue)?;
                             reader
                                 .read_exact(
                                     buf.get_mut(start..filled)
@@ -205,7 +221,7 @@ pub(crate) fn return_struct(
                     mut reader: R,
                     buf: &'de mut [u8],
                 ) -> Result<Self, ::bt_hci::ReadHciError<R::Error>> {
-                    let mut filled = 0;
+                    let mut filled = 0usize;
                     #(#sync_reads)*
                     Ok(<Self as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(&buf[..filled])?)
                 }
@@ -214,7 +230,7 @@ pub(crate) fn return_struct(
                     mut reader: R,
                     buf: &'de mut [u8],
                 ) -> Result<Self, ::bt_hci::ReadHciError<R::Error>> {
-                    let mut filled = 0;
+                    let mut filled = 0usize;
                     #(#async_reads)*
                     Ok(<Self as ::bt_hci::FromHciBytes<'_>>::from_hci_bytes_complete(&buf[..filled])?)
                 }
@@ -395,22 +411,6 @@ pub(crate) fn encoded_command(
             _ => None,
         })
         .collect::<Vec<_>>();
-    // Each capacity leaves room for the fixed members, but several
-    // variable-length members can still overflow the one-byte length together.
-    let total_check = (checks.len() > 1).then(|| {
-        quote! {
-            let len = ::bt_hci::WriteHci::size(&params);
-            if len > usize::from(u8::MAX) {
-                return Err(::stm32wb_hci::wire::TooLong {
-                    field: "parameters",
-                    len,
-                    capacity: usize::from(u8::MAX),
-                });
-            }
-        }
-    });
-    // Optional members are sent in order up to the first one omitted, so a
-    // later one supplied without an earlier one cannot be sent.
     let optional = slots
         .iter()
         .filter_map(|slot| match slot {
@@ -440,6 +440,26 @@ pub(crate) fn encoded_command(
              supported yet",
         ));
     }
+    let fallible = !checks.is_empty() || !gaps.is_empty();
+    let wire_params = if fallible {
+        format_ident!("__{name}EncodedParams")
+    } else {
+        params_name.clone()
+    };
+    // Each capacity leaves room for the fixed members, but several
+    // variable-length members can still overflow the one-byte length together.
+    let total_check = (checks.len() > 1).then(|| {
+        quote! {
+            let len = ::bt_hci::WriteHci::size(&encoded);
+            if len > usize::from(u8::MAX) {
+                return Err(::stm32wb_hci::wire::TooLong {
+                    field: "parameters",
+                    len,
+                    capacity: usize::from(u8::MAX),
+                });
+            }
+        }
+    });
     let (conversion, constructor, params_doc) = if !gaps.is_empty() {
         (
             quote! {
@@ -449,7 +469,7 @@ pub(crate) fn encoded_command(
 
                     fn try_from(params: #params_name #generics) -> Result<Self, Self::Error> {
                         #(#gaps)*
-                        Ok(Self(params))
+                        Ok(Self(#wire_params(params)))
                     }
                 }
             },
@@ -497,8 +517,9 @@ pub(crate) fn encoded_command(
 
                     fn try_from(params: #params_name #generics) -> Result<Self, Self::Error> {
                         #(#checks)*
+                        let encoded = #wire_params(params);
                         #total_check
-                        Ok(Self(params))
+                        Ok(Self(encoded))
                     }
                 }
             },
@@ -551,7 +572,7 @@ pub(crate) fn encoded_command(
                 impl #generics ::bt_hci::cmd::Cmd for #name #generics {
                     const OPCODE: ::bt_hci::cmd::Opcode =
                         ::bt_hci::cmd::Opcode::new(::bt_hci::cmd::OpcodeGroup::#group, #ocf);
-                    type Params = #params_name #generics;
+                    type Params = #wire_params #generics;
 
                     fn params(&self) -> &Self::Params {
                         &self.0
@@ -587,7 +608,7 @@ pub(crate) fn encoded_command(
                 impl #generics ::bt_hci::WriteHci for #name #generics {
                     #[inline(always)]
                     fn size(&self) -> usize {
-                        <#params_name #generics as ::bt_hci::WriteHci>::size(&self.0) + 3
+                        <#wire_params #generics as ::bt_hci::WriteHci>::size(&self.0) + 3
                     }
 
                     fn write_hci<W: ::embedded_io::Write>(
@@ -595,7 +616,7 @@ pub(crate) fn encoded_command(
                         mut writer: W,
                     ) -> Result<(), W::Error> {
                         writer.write_all(&<Self as ::bt_hci::cmd::Cmd>::header(self))?;
-                        <#params_name #generics as ::bt_hci::WriteHci>::write_hci(&self.0, writer)
+                        <#wire_params #generics as ::bt_hci::WriteHci>::write_hci(&self.0, writer)
                     }
 
                     async fn write_hci_async<W: ::embedded_io_async::Write>(
@@ -603,7 +624,7 @@ pub(crate) fn encoded_command(
                         mut writer: W,
                     ) -> Result<(), W::Error> {
                         writer.write_all(&<Self as ::bt_hci::cmd::Cmd>::header(self)).await?;
-                        <#params_name #generics as ::bt_hci::WriteHci>::write_hci_async(
+                        <#wire_params #generics as ::bt_hci::WriteHci>::write_hci_async(
                             &self.0, writer,
                         )
                         .await
@@ -648,7 +669,7 @@ pub(crate) fn encoded_command(
                 #cfg
                 impl #generics ::stm32wb_hci::wire::SystemCommand for #name #generics {
                     const OPCODE: u16 = #opcode;
-                    type Params = #params_name #generics;
+                    type Params = #wire_params #generics;
                     type Response = #response_type;
 
                     fn params(&self) -> &Self::Params {
@@ -664,17 +685,39 @@ pub(crate) fn encoded_command(
             }
         }
     };
+    let encoded_wrapper = fallible.then(|| {
+        quote! {
+            #cfg
+            #[doc(hidden)]
+            #[repr(transparent)]
+            #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+            #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+            pub struct #wire_params #generics(#params_name #generics);
+
+            #cfg
+            impl #generics ::core::ops::Deref for #wire_params #generics {
+                type Target = #params_name #generics;
+
+                #[inline]
+                fn deref(&self) -> &Self::Target {
+                    &self.0
+                }
+            }
+        }
+    });
     Ok(quote! {
         #cfg
         #[doc = #params_doc]
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         #[cfg_attr(feature = "defmt", derive(defmt::Format))]
         pub struct #params_name #generics {
             #(pub #names: #types,)*
         }
 
+        #encoded_wrapper
+
         #cfg
-        impl #generics ::bt_hci::WriteHci for #params_name #generics {
+        impl #generics ::bt_hci::WriteHci for #wire_params #generics {
             #[inline]
             fn size(&self) -> usize {
                 0 #(+ #sizes)*
@@ -697,9 +740,9 @@ pub(crate) fn encoded_command(
         #cfg
         #(#attrs)*
         #[repr(transparent)]
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-        pub struct #name #generics(#params_name #generics);
+        pub struct #name #generics(#wire_params #generics);
 
         #command_traits
 

@@ -74,9 +74,27 @@ impl<const N: usize> AdvData<N> {
     /// concatenation of `parts`, or fail if the data would exceed `N` bytes
     /// or the structure 255.
     pub fn structure(mut self, ad_type: u8, parts: &[&[u8]]) -> Result<Self, TooLong> {
-        let data_len = parts.iter().map(|part| part.len()).sum::<usize>();
-        let needed = self.len + 2 + data_len;
-        if needed > N || data_len > 254 {
+        let data_len = parts
+            .iter()
+            .try_fold(0usize, |acc, part| acc.checked_add(part.len()))
+            .ok_or(TooLong {
+                field: "AD structure",
+                len: usize::MAX,
+                capacity: 254,
+            })?;
+        if data_len > 254 {
+            return Err(TooLong {
+                field: "AD structure",
+                len: data_len,
+                capacity: 254,
+            });
+        }
+        let needed = self.len.checked_add(2 + data_len).ok_or(TooLong {
+            field: "advertising data",
+            len: usize::MAX,
+            capacity: N,
+        })?;
+        if needed > N {
             return Err(TooLong {
                 field: "advertising data",
                 len: needed,
@@ -169,8 +187,24 @@ impl<const N: usize> AdvData<N> {
     }
 
     fn uuid16_list(self, ad_type: u8, uuids: &[u16]) -> Result<Self, TooLong> {
-        let needed = self.len + 2 + 2 * uuids.len();
-        if needed > N || uuids.len() > 127 {
+        let data_len = uuids.len().checked_mul(2).ok_or(TooLong {
+            field: "AD structure",
+            len: usize::MAX,
+            capacity: 254,
+        })?;
+        if data_len > 254 {
+            return Err(TooLong {
+                field: "AD structure",
+                len: data_len,
+                capacity: 254,
+            });
+        }
+        let needed = self.len.checked_add(2 + data_len).ok_or(TooLong {
+            field: "advertising data",
+            len: usize::MAX,
+            capacity: N,
+        })?;
+        if needed > N {
             return Err(TooLong {
                 field: "advertising data",
                 len: needed,
@@ -178,7 +212,7 @@ impl<const N: usize> AdvData<N> {
             });
         }
         let mut this = self.structure(ad_type, &[])?;
-        this.bytes[this.len - 2] += 2 * uuids.len() as u8;
+        this.bytes[this.len - 2] += data_len as u8;
         for uuid in uuids {
             this.bytes[this.len..this.len + 2].copy_from_slice(&uuid.to_le_bytes());
             this.len += 2;
@@ -214,29 +248,79 @@ impl<const N: usize> defmt::Format for AdvData<N> {
     }
 }
 
+/// A local name formatted for `aci_gap_set_discoverable` and
+/// `aci_gap_set_limited_discoverable`: the AD type byte (complete or shortened)
+/// followed by the name bytes, without the leading AD length byte that the
+/// stack prepends itself.
+///
+/// Kept distinct from [`AdvData`] so it cannot be chained with AD structure
+/// builders or mistaken for length-prefixed advertising data.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct LocalNameAd<const N: usize = 31> {
+    bytes: [u8; N],
+    len: usize,
+}
+
+impl<const N: usize> LocalNameAd<N> {
+    /// The encoded AD type byte followed by the local name bytes.
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.bytes[..self.len]
+    }
+}
+
+impl<const N: usize> core::ops::Deref for LocalNameAd<N> {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        self.as_bytes()
+    }
+}
+
+impl<const N: usize> core::fmt::Debug for LocalNameAd<N> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_tuple("LocalNameAd")
+            .field(&self.as_bytes())
+            .finish()
+    }
+}
+
+#[cfg(feature = "defmt")]
+impl<const N: usize> defmt::Format for LocalNameAd<N> {
+    fn format(&self, f: defmt::Formatter) {
+        defmt::write!(f, "LocalNameAd({=[u8]:x})", self.as_bytes())
+    }
+}
+
 /// The local name as the AD structure `aci_gap_set_discoverable` and
 /// `aci_gap_set_limited_discoverable` take: its type, complete or
 /// shortened, then the name. The stack adds the length itself.
 pub fn local_name_structure<const N: usize>(
     name: &[u8],
     complete: bool,
-) -> Result<AdvData<N>, TooLong> {
-    let needed = 1 + name.len();
-    if needed > N {
+) -> Result<LocalNameAd<N>, TooLong> {
+    let needed = name.len().checked_add(1).ok_or(TooLong {
+        field: "local name",
+        len: usize::MAX,
+        capacity: N.min(255),
+    })?;
+    let max_len = N.min(255);
+    if needed > max_len {
         return Err(TooLong {
             field: "local name",
             len: needed,
-            capacity: N,
+            capacity: max_len,
         });
     }
-    let mut data = AdvData::new();
+    let mut data = LocalNameAd {
+        bytes: [0; N],
+        len: needed,
+    };
     data.bytes[0] = if complete {
         ad_type::COMPLETE_LOCAL_NAME
     } else {
         ad_type::SHORTENED_LOCAL_NAME
     };
     data.bytes[1..needed].copy_from_slice(name);
-    data.len = needed;
     Ok(data)
 }
 
@@ -275,7 +359,14 @@ mod tests {
                 .complete_uuid16_list(&[1, 2, 3, 4])
                 .is_err()
         );
-        assert!(AdvData::<300>::new().structure(0xFF, &[&[0; 255]]).is_err());
+        let err = AdvData::<300>::new()
+            .structure(0xFF, &[&[0; 255]])
+            .unwrap_err();
+        assert_eq!((err.len, err.capacity), (255, 254));
+        let uuid_err = AdvData::<300>::new()
+            .complete_uuid16_list(&[0; 128])
+            .unwrap_err();
+        assert_eq!((uuid_err.len, uuid_err.capacity), (256, 254));
     }
 
     #[test]
@@ -295,8 +386,10 @@ mod tests {
 
     #[test]
     fn set_discoverable_names_start_with_their_type() {
-        let name = local_name_structure::<32>(b"WB55", true).unwrap();
+        let name: LocalNameAd<32> = local_name_structure::<32>(b"WB55", true).unwrap();
         assert_eq!(name.as_bytes(), [0x09, b'W', b'B', b'5', b'5']);
         assert!(local_name_structure::<4>(b"WB55", false).is_err());
+        let err = local_name_structure::<300>(&[b'a'; 255], true).unwrap_err();
+        assert_eq!((err.len, err.capacity), (256, 255));
     }
 }

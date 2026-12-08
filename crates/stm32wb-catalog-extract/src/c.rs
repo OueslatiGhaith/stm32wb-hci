@@ -464,7 +464,9 @@ fn direct_param_type(ty: Type<'_>) -> Result<DirectType> {
         let target = if let Some(scalar) = scalar(pointee) {
             DirectPointee::Scalar(scalar)
         } else if pointee.get_canonical_type().get_kind() == TypeKind::Record {
+            let record_ty = pointee.get_canonical_type();
             let name = typedef_name(pointee).context("pointed-to record has no typedef name")?;
+            check_direct_record(record_ty, &name)?;
             DirectPointee::Record(name)
         } else {
             bail!(
@@ -479,6 +481,47 @@ fn direct_param_type(ty: Type<'_>) -> Result<DirectType> {
         });
     }
     bail!("not a wire scalar or pointer")
+}
+
+/// Direct FFI passes record pointers as 1-byte-aligned wire byte buffers
+/// (`*const u8` / `*mut u8`), so the C record must have 1-byte alignment and
+/// (for non-unions) no internal or trailing padding.
+fn check_direct_record(canonical: Type<'_>, name: &str) -> Result<()> {
+    let align = canonical
+        .get_alignof()
+        .map_err(|error| anyhow!("alignment of record `{name}`: {error:?}"))?;
+    if align != 1 {
+        bail!("pointed-to record `{name}` has alignment {align}, expected 1 (packed)");
+    }
+    let declaration = canonical
+        .get_declaration()
+        .with_context(|| format!("record `{name}` has no declaration"))?;
+    if declaration.get_kind() == EntityKind::UnionDecl {
+        return Ok(());
+    }
+    let members = canonical
+        .get_fields()
+        .with_context(|| format!("record `{name}` has no fields"))?;
+    let mut offset_bits = 0usize;
+    for member in members {
+        let Some(ty) = member.get_type() else {
+            continue;
+        };
+        if member.get_offset_of_field().ok() != Some(offset_bits) {
+            bail!("pointed-to record `{name}` has internal padding");
+        }
+        offset_bits += ty
+            .get_sizeof()
+            .map_err(|error| anyhow!("size of `{name}` member: {error:?}"))?
+            * 8;
+    }
+    let size = canonical
+        .get_sizeof()
+        .map_err(|error| anyhow!("size of record `{name}`: {error:?}"))?;
+    if size * 8 != offset_bits {
+        bail!("pointed-to record `{name}` has trailing padding");
+    }
+    Ok(())
 }
 
 /// The typedef naming a record type, e.g. `Adv_Set_t` for

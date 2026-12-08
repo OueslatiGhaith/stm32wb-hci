@@ -20,6 +20,7 @@ use crate::plan::snake_case;
 #[derive(Clone)]
 pub struct Input {
     pub(crate) attrs: Vec<Attribute>,
+    pub(crate) no_direct: bool,
     pub(crate) c_name: Ident,
     pub(crate) params: Fields,
     /// Return parameters after the status, which bt-hci consumes itself.
@@ -83,7 +84,25 @@ fn platform_index(platform: Platform) -> usize {
 
 impl Parse for Input {
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
-        let attrs = input.call(Attribute::parse_outer)?;
+        let mut attrs = Vec::new();
+        let mut no_direct = false;
+        for attr in input.call(Attribute::parse_outer)? {
+            if attr.path().is_ident("wire") {
+                attr.parse_nested_meta(|meta| {
+                    if meta.path.is_ident("no_direct") {
+                        if no_direct {
+                            return Err(meta.error("duplicate `no_direct` in #[wire(...)]"));
+                        }
+                        no_direct = true;
+                        Ok(())
+                    } else {
+                        Err(meta.error("unknown #[wire(...)] key on command; expected `no_direct`"))
+                    }
+                })?;
+            } else {
+                attrs.push(attr);
+            }
+        }
         let c_name = input.parse()?;
         input.parse::<Token![=>]>()?;
         let params = input.parse()?;
@@ -94,6 +113,7 @@ impl Parse for Input {
         };
         Ok(Self {
             attrs,
+            no_direct,
             c_name,
             params,
             returns,

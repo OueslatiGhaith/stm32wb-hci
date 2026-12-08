@@ -1594,3 +1594,166 @@ fn direct_signatures_round_trip_validate_and_split_segments() {
     partial.commands[0].direct.pop();
     assert!(partial.validate().is_err());
 }
+
+#[test]
+fn domain_ranges_handle_i64_wide_byte_arrays_and_negative_flags() {
+    use crate::domain::{
+        Domain, DomainItem, DomainKind, MemberDomain, validate_domain, value_range,
+    };
+
+    assert_eq!(
+        value_range(&FieldType::Scalar(Scalar::I64)),
+        Some((i64::MIN, i64::MAX))
+    );
+    assert_eq!(
+        value_range(&FieldType::Array {
+            element: Element::Scalar(Scalar::U8),
+            len: 5,
+        }),
+        Some((-(1i64 << 39), (1i64 << 40) - 1))
+    );
+    assert_eq!(
+        value_range(&FieldType::Array {
+            element: Element::Scalar(Scalar::U8),
+            len: 7,
+        }),
+        Some((-(1i64 << 55), (1i64 << 56) - 1))
+    );
+    assert_eq!(
+        value_range(&FieldType::Array {
+            element: Element::Scalar(Scalar::U8),
+            len: 8,
+        }),
+        Some((0, i64::MAX))
+    );
+
+    let layout = Layout::Fields(vec![Field {
+        name: "Mask".into(),
+        ty: FieldType::Scalar(Scalar::I64),
+    }]);
+    let negative_flag = MemberDomain {
+        releases: "1.15.0".parse().unwrap(),
+        member: "Mask".into(),
+        returned: false,
+        domain: Domain {
+            kind: DomainKind::Flags,
+            items: vec![DomainItem {
+                first: i64::MIN,
+                last: i64::MIN,
+                hex_digits: None,
+                label: None,
+            }],
+            unit_us: None,
+        },
+    };
+    assert!(validate_domain(&layout, &negative_flag).is_err());
+}
+
+#[test]
+fn struct_width_rejects_mutual_and_array_recursion() {
+    let mut mutual = Structs::new();
+    mutual.insert(
+        "A".into(),
+        vec![Field {
+            name: "b".into(),
+            ty: FieldType::Struct("B".into()),
+        }],
+    );
+    mutual.insert(
+        "B".into(),
+        vec![Field {
+            name: "a".into(),
+            ty: FieldType::Struct("A".into()),
+        }],
+    );
+    assert!(crate::layout::struct_width("A", &mutual).is_err());
+
+    let mut array_cycle = Structs::new();
+    array_cycle.insert(
+        "Node".into(),
+        vec![Field {
+            name: "children".into(),
+            ty: FieldType::Array {
+                element: Element::Struct("Node".into()),
+                len: 2,
+            },
+        }],
+    );
+    assert!(crate::layout::struct_width("Node", &array_cycle).is_err());
+}
+
+#[test]
+fn view_rejects_unsupported_profiles_and_validate_checks_domain_ranges() {
+    let wb = bundled(Platform::Stm32wb).unwrap();
+    let bad = Target {
+        release: Version::new(1, 25, 0),
+        profile: Profile::WbaFull,
+    };
+    assert!(wb.view(bad).is_err());
+    assert!(TargetView::new(&wb.catalog, &wb.annotations, bad).is_err());
+
+    let mut out_of_range = sample();
+    out_of_range.commands[0]
+        .domains
+        .push(crate::domain::MemberDomain {
+            releases: "1.0.0..=1.14.0".parse().unwrap(),
+            member: "Mode".into(),
+            returned: false,
+            domain: crate::domain::Domain {
+                kind: crate::domain::DomainKind::Values,
+                items: vec![crate::domain::DomainItem {
+                    first: 0,
+                    last: 0,
+                    hex_digits: None,
+                    label: None,
+                }],
+                unit_us: None,
+            },
+        });
+    assert!(out_of_range.validate().is_err());
+}
+
+#[test]
+fn distinct_targets_tracks_domain_and_status_changes() {
+    let mut catalog = sample();
+    catalog.statuses.push(StatusCode {
+        releases: "1.18.0".parse().unwrap(),
+        name: "BLE_STATUS_TEST".into(),
+        value: 0xAA,
+    });
+    // Without the extra status code `1.18.0/full` collapses onto `1.15.0/light`
+    // (both only have the READY event); with it, `1.18.0/full` is kept distinct.
+    let bundled = Bundled::new(catalog, Annotations::default()).unwrap();
+    let targets = bundled.distinct_targets();
+    assert!(targets.contains(&target("1.15.0", Profile::Light)));
+    assert!(targets.contains(&target("1.18.0", Profile::Full)));
+
+    // Bundled catalogs should never collapse targets with different command domains.
+    for platform in [Platform::Stm32wb, Platform::Stm32wba] {
+        let bundled = crate::bundled(platform).unwrap();
+        let distinct = bundled.distinct_targets();
+        let domains_of = |t: Target| {
+            let view = bundled.view(t).unwrap();
+            view.commands()
+                .map(|c| {
+                    let doms = c
+                        .command
+                        .domains
+                        .iter()
+                        .filter(|d| d.releases.contains(t.release))
+                        .map(|d| (d.member.as_str(), d.domain.items(t.profile).unwrap()))
+                        .collect::<Vec<_>>();
+                    (c.name, doms)
+                })
+                .collect::<Vec<_>>()
+        };
+        for (release, profile) in bundled.catalog.targets() {
+            let t = Target { release, profile };
+            let t_domains = domains_of(t);
+            assert!(
+                distinct.iter().any(|&rep| domains_of(rep) == t_domains),
+                "{platform:?} target {t:?} was collapsed onto a representative with different domains"
+            );
+        }
+    }
+}

@@ -258,7 +258,7 @@ fn expand_on(bundled: &'static Bundled, input: &Input) -> syn::Result<TokenStrea
         #(#attrs)*
         #[doc = ""]
         #[doc = #doc]
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         #[cfg_attr(feature = "defmt", derive(defmt::Format))]
         #[allow(missing_docs)]
         pub struct #name {
