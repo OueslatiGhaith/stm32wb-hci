@@ -229,6 +229,27 @@ mod tests {
             format!("{:?}", ScanDuration::CONTINUOUS).as_str(),
             "ScanDuration(CONTINUOUS)"
         );
+        assert_eq!(AdvInterval::from_millis(100).unwrap().as_millis(), Some(100));
+        assert_eq!(
+            AdvInterval::from_duration(core::time::Duration::from_millis(100)),
+            AdvInterval::from_millis(100)
+        );
+        assert_eq!(
+            AdvInterval::from_millis(100).unwrap().as_duration(),
+            Some(core::time::Duration::from_millis(100))
+        );
+        assert_eq!(
+            AdvInterval::from_duration(core::time::Duration::from_nanos(20_000_001)),
+            None,
+            "sub-microsecond durations are rejected"
+        );
+        assert_eq!(
+            AdvInterval::from_duration(core::time::Duration::from_micros(20_001)),
+            None,
+            "non-unit multiples are rejected"
+        );
+        assert_eq!(ScanDuration::CONTINUOUS.as_millis(), None);
+        assert_eq!(ScanDuration::CONTINUOUS.as_duration(), None);
     }
 
     #[test]

@@ -495,6 +495,23 @@ where
     }
 }
 
+impl<T: WireValue + fmt::Display> fmt::Display for OrUnknown<T>
+where
+    T::Raw: fmt::LowerHex,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Known(value) => fmt::Display::fmt(value, f),
+            Self::Unknown(raw) => write!(f, "unknown ({raw:#x})"),
+        }
+    }
+}
+
+impl<T: WireValue + core::error::Error> core::error::Error for OrUnknown<T> where
+    T::Raw: fmt::Debug + fmt::LowerHex
+{
+}
+
 /// Declare an enum standing for some documented values of an integer member,
 /// encoded as its `repr` integer. Every declaration using it for a member
 /// checks at compile time that each of its values is one the catalog
@@ -824,6 +841,11 @@ macro_rules! wire_flags {
                 self.0 & other.0 == other.0
             }
 
+            /// Whether any flag of `other` is set.
+            pub const fn intersects(self, other: Self) -> bool {
+                self.0 & other.0 != 0
+            }
+
             /// The flags set in either.
             pub const fn union(self, other: Self) -> Self {
                 Self(self.0 | other.0)
@@ -832,6 +854,53 @@ macro_rules! wire_flags {
             /// The flags set in both.
             pub const fn intersection(self, other: Self) -> Self {
                 Self(self.0 & other.0)
+            }
+
+            /// The flags set in `self` and not in `other`.
+            pub const fn difference(self, other: Self) -> Self {
+                Self(self.0 & !other.0)
+            }
+
+            /// The flags set in exactly one of `self` and `other`.
+            pub const fn symmetric_difference(self, other: Self) -> Self {
+                Self(self.0 ^ other.0)
+            }
+
+            /// Every documented flag not set in `self`.
+            pub const fn complement(self) -> Self {
+                Self(!self.0 & Self::all().0)
+            }
+
+            /// Set every flag of `other`.
+            pub fn insert(&mut self, other: Self) {
+                self.0 |= other.0;
+            }
+
+            /// Clear every flag of `other`.
+            pub fn remove(&mut self, other: Self) {
+                self.0 &= !other.0;
+            }
+
+            /// Set or clear every flag of `other`.
+            pub fn set(&mut self, other: Self, value: bool) {
+                if value {
+                    self.insert(other);
+                } else {
+                    self.remove(other);
+                }
+            }
+
+            /// Flip every flag of `other`.
+            pub fn toggle(&mut self, other: Self) {
+                self.0 ^= other.0;
+            }
+        }
+
+        impl ::core::ops::Not for $name {
+            type Output = Self;
+
+            fn not(self) -> Self {
+                self.complement()
             }
         }
 
@@ -860,6 +929,34 @@ macro_rules! wire_flags {
         impl ::core::ops::BitAndAssign for $name {
             fn bitand_assign(&mut self, other: Self) {
                 *self = self.intersection(other);
+            }
+        }
+
+        impl ::core::ops::BitXor for $name {
+            type Output = Self;
+
+            fn bitxor(self, other: Self) -> Self {
+                self.symmetric_difference(other)
+            }
+        }
+
+        impl ::core::ops::BitXorAssign for $name {
+            fn bitxor_assign(&mut self, other: Self) {
+                *self = self.symmetric_difference(other);
+            }
+        }
+
+        impl ::core::ops::Sub for $name {
+            type Output = Self;
+
+            fn sub(self, other: Self) -> Self {
+                self.difference(other)
+            }
+        }
+
+        impl ::core::ops::SubAssign for $name {
+            fn sub_assign(&mut self, other: Self) {
+                *self = self.difference(other);
             }
         }
 
@@ -1097,6 +1194,22 @@ macro_rules! wire_duration {
                 }
             }
 
+            /// `duration`, or `None` unless it has no sub-microsecond remainder
+            /// and is a whole number of units within
+            /// [`MIN`](Self::MIN)..=[`MAX`](Self::MAX).
+            pub const fn from_duration(
+                duration: ::core::time::Duration,
+            ) -> ::core::option::Option<Self> {
+                if duration.subsec_nanos() % 1000 != 0 {
+                    return ::core::option::Option::None;
+                }
+                let micros = duration.as_micros();
+                if micros > u64::MAX as u128 {
+                    return ::core::option::Option::None;
+                }
+                Self::from_micros(micros as u64)
+            }
+
             /// The encoded number of units.
             pub const fn units(self) -> $repr {
                 self.0
@@ -1107,6 +1220,28 @@ macro_rules! wire_duration {
                 match Self::from_units(self.0) {
                     ::core::option::Option::Some(_) => {
                         ::core::option::Option::Some(self.0 as u64 * Self::UNIT_US as u64)
+                    }
+                    ::core::option::Option::None => ::core::option::Option::None,
+                }
+            }
+
+            /// The duration in whole milliseconds (rounded down), or `None` for
+            /// a special value.
+            pub const fn as_millis(self) -> ::core::option::Option<u64> {
+                match self.as_micros() {
+                    ::core::option::Option::Some(micros) => {
+                        ::core::option::Option::Some(micros / 1000)
+                    }
+                    ::core::option::Option::None => ::core::option::Option::None,
+                }
+            }
+
+            /// The duration as a [`core::time::Duration`], or `None` for a
+            /// special value.
+            pub const fn as_duration(self) -> ::core::option::Option<::core::time::Duration> {
+                match self.as_micros() {
+                    ::core::option::Option::Some(micros) => {
+                        ::core::option::Option::Some(::core::time::Duration::from_micros(micros))
                     }
                     ::core::option::Option::None => ::core::option::Option::None,
                 }

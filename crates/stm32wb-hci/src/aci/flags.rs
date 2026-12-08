@@ -365,6 +365,35 @@ mod tests {
     }
 
     #[test]
+    fn flag_set_operations_preserve_documented_bits() {
+        let mut role = Role::PERIPHERAL | Role::CENTRAL;
+        assert!(role.intersects(Role::CENTRAL | Role::OBSERVER));
+        assert!(!role.intersects(Role::OBSERVER | Role::BROADCASTER));
+
+        assert_eq!(role - Role::CENTRAL, Role::PERIPHERAL);
+        assert_eq!(
+            role ^ (Role::CENTRAL | Role::OBSERVER),
+            Role::PERIPHERAL | Role::OBSERVER
+        );
+        assert_eq!(!role, Role::BROADCASTER | Role::OBSERVER);
+        assert_eq!((!Role::empty()).bits(), Role::all().bits());
+
+        role -= Role::CENTRAL;
+        assert_eq!(role, Role::PERIPHERAL);
+        role.insert(Role::OBSERVER);
+        assert_eq!(role, Role::PERIPHERAL | Role::OBSERVER);
+        role.remove(Role::PERIPHERAL);
+        assert_eq!(role, Role::OBSERVER);
+        role.set(Role::CENTRAL, true);
+        role.set(Role::OBSERVER, false);
+        assert_eq!(role, Role::CENTRAL);
+        role.toggle(Role::CENTRAL | Role::BROADCASTER);
+        assert_eq!(role, Role::BROADCASTER);
+        role ^= Role::BROADCASTER | Role::PERIPHERAL;
+        assert_eq!(role, Role::PERIPHERAL);
+    }
+
+    #[test]
     fn every_flag_must_be_documented() {
         assert!(flags_documented::<Role>(0x0F));
         assert!(!flags_documented::<Role>(0x07), "observer is undocumented");

@@ -53,6 +53,17 @@ impl From<bt_hci::param::Error> for Error {
     }
 }
 
+impl core::fmt::Display for Error {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Hci(error) => write!(f, "{error}"),
+            Self::Invalid => f.write_str("invalid direct-call parameter or return layout"),
+        }
+    }
+}
+
+impl core::error::Error for Error {}
+
 #[doc(hidden)]
 pub mod __private {
     //! What the generated [`Direct`](super::Direct) implementations call.
@@ -526,5 +537,21 @@ mod tests {
         let mut w = Writer::new(&mut buf);
         assert_eq!(w.put(&[1, 2]), Ok(()));
         assert_eq!(w.put(&[3]), Err(Error::Invalid));
+    }
+
+    #[test]
+    fn error_implements_display_and_core_error() {
+        extern crate std;
+
+        fn assert_error<E: core::error::Error>(error: &E) -> std::string::String {
+            std::format!("{error}")
+        }
+
+        let hci = Error::from(bt_hci::param::Status::UNKNOWN_CMD.to_result().unwrap_err());
+        assert_eq!(assert_error(&hci), "Unknown HCI Command");
+        assert_eq!(
+            assert_error(&Error::Invalid),
+            "invalid direct-call parameter or return layout"
+        );
     }
 }

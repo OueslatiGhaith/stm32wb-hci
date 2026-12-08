@@ -42,6 +42,14 @@ wire_values! {
 
 check_shci_statuses!(ShciStatus);
 
+impl core::fmt::Display for ShciStatus {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Debug::fmt(self, f)
+    }
+}
+
+impl core::error::Error for ShciStatus {}
+
 wire_values! {
     /// Error code reported by [`FusGetState`] (`SHCI_FUS_GetState_ErrorCode_t`).
     pub enum FusErrorCode: u8 {
@@ -1185,5 +1193,24 @@ mod tests {
             | ShciEvent::Concurrent802154(_) => false,
         };
         assert!(is_ready);
+    }
+
+    #[test]
+    fn shci_status_and_or_unknown_implement_display_and_error() {
+        extern crate std;
+
+        fn format_error<E: core::error::Error>(error: &E) -> std::string::String {
+            std::format!("{error}")
+        }
+
+        assert_eq!(format_error(&ShciStatus::UnknownCommand), "UnknownCommand");
+        assert_eq!(
+            format_error(&OrUnknown::Known(ShciStatus::InvalidParamsV2)),
+            "InvalidParamsV2"
+        );
+        assert_eq!(
+            format_error(&OrUnknown::<ShciStatus>::Unknown(0x55)),
+            "unknown (0x55)"
+        );
     }
 }
