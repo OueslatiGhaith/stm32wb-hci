@@ -2553,6 +2553,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(dead_code)]
     fn non_sentinel_durations_and_ranges_remain_ordered() {
         wire_duration! {
             struct OrderedDuration: u16 {

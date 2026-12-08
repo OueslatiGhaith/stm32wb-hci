@@ -247,7 +247,7 @@ wire_range! {
 
 wire_range! {
     /// The number of response slots in periodic advertising with responses,
-    /// from 1 to 255 (or [`NONE`](Self::NONE) before STM32WBA 1.11.0).
+    /// from 1 to 255 (or `NONE` before STM32WBA 1.11.0).
     pub struct ResponseSlotCount: u8 {
         values = 0x01..=0xFF;
         /// No response slots, on STM32WBA before 1.11.0.

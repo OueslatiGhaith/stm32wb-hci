@@ -24,10 +24,35 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
-          target: thumbv7em-none-eabihf
+          targets: thumbv7em-none-eabihf,thumbv8m.main-none-eabihf
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --target=thumbv7em-none-eabihf
       - run: cargo build --features=defmt --release --target=thumbv7em-none-eabihf
+      - run: cargo build --no-default-features --features=fw_1_25_0,defmt --release --target=thumbv7em-none-eabihf
+      - run: cargo build --no-default-features --features=wba_1_11_0,stack-wba-full,direct --release --target=thumbv8m.main-none-eabihf
+      - run: cargo build --no-default-features --features=wba_1_11_0,stack-wba-full,direct,defmt --release --target=thumbv8m.main-none-eabihf
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy -p stm32wb-hci -p stm32wb-hci-macros -p stm32wb-catalog --all-targets -- -D warnings
+      - run: cargo clippy -p stm32wb-hci --no-default-features --features fw_1_25_0 --all-targets -- -D warnings
+      - run: cargo clippy -p stm32wb-hci --no-default-features --features wba_1_11_0,stack-wba-full,direct --all-targets -- -D warnings
+      - run: cargo doc --no-deps -p stm32wb-hci
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: cargo doc --no-deps -p stm32wb-hci --no-default-features --features fw_1_25_0
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: cargo doc --no-deps -p stm32wb-hci --no-default-features --features wba_1_11_0,stack-wba-full,direct
+        env:
+          RUSTDOCFLAGS: -D warnings
 
   test:
     runs-on: ubuntu-latest
@@ -63,8 +88,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           target: thumbv7em-none-eabi
+          components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check -p stm32wb55-embassy --target thumbv7em-none-eabi
+      - run: cargo clippy -p stm32wb55-embassy --target thumbv7em-none-eabi -- -D warnings
 
   catalog:
     runs-on: ubuntu-latest
@@ -73,9 +99,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
+          components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Install libclang
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
+      - run: cargo clippy -p stm32wb-catalog -p stm32wb-catalog-extract --all-targets -- -D warnings
       - run: cargo test -p stm32wb-catalog -p stm32wb-catalog-extract
       - name: Audit the catalog annotations
         run: cargo run -p stm32wb-catalog-extract -- audit
