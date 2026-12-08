@@ -332,8 +332,64 @@ wire_flags! {
 system_command! {
     /// Read the state of the firmware upgrade service (FUS), which also
     /// starts it if the wireless stack is running.
+    ///
+    /// Unlike every other SHCI command, the leading response byte is the raw
+    /// FUS state (`state`) rather than [`ShciStatus`], and `error_code` is
+    /// meaningful only when `state == 0xFF` (and omitted when the wireless
+    /// stack rejects the first request with a 1-byte `0xFF`).
     SHCI_C2_FUS_GetState => FusGetState {} -> FusState {
-        error_code: OrUnknown<FusErrorCode>,
+        state: u8,
+        error_code: Option<OrUnknown<FusErrorCode>>,
+    }
+}
+
+/// High-level classification of a [`FusState`] response (AN5185).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum FusStateKind {
+    /// FUS is idle (`0x00`).
+    Idle,
+    /// A wireless stack upgrade is in progress (`0x10..=0x1F`).
+    WirelessUpgradeOngoing(u8),
+    /// A FUS self-upgrade is in progress (`0x20..=0x2F`).
+    FusUpgradeOngoing(u8),
+    /// Another FUS service operation is in progress (`0x30..=0x3F`).
+    ServiceOngoing(u8),
+    /// FUS is not running because the wireless stack is running (`0xFE`).
+    NotRunning,
+    /// FUS reported an error (`0xFF`), or the wireless stack replied with a
+    /// 1-byte `SHCI_FUS_CMD_NOT_SUPPORTED` (`0xFF`, `None`).
+    Error(Option<OrUnknown<FusErrorCode>>),
+    /// An unrecognized FUS state value.
+    Unknown(u8),
+}
+
+impl FusState {
+    /// Classify the raw `state` byte (and `error_code` when `state == 0xFF`).
+    pub const fn kind(self) -> FusStateKind {
+        match self.state {
+            0x00 => FusStateKind::Idle,
+            s @ 0x10..=0x1F => FusStateKind::WirelessUpgradeOngoing(s),
+            s @ 0x20..=0x2F => FusStateKind::FusUpgradeOngoing(s),
+            s @ 0x30..=0x3F => FusStateKind::ServiceOngoing(s),
+            0xFE => FusStateKind::NotRunning,
+            0xFF => FusStateKind::Error(self.error_code),
+            other => FusStateKind::Unknown(other),
+        }
+    }
+
+    /// Whether a FUS upgrade or service operation is in progress (`0x10..=0x3F`).
+    pub const fn is_ongoing(self) -> bool {
+        matches!(self.state, 0x10..=0x3F)
+    }
+
+    /// Error code of the last FUS operation; only valid when `state == 0xFF`.
+    pub const fn error_code(self) -> Option<OrUnknown<FusErrorCode>> {
+        if self.state == 0xFF {
+            self.error_code
+        } else {
+            None
+        }
     }
 }
 
@@ -817,7 +873,7 @@ system_events! {
 
 #[cfg(test)]
 mod tests {
-    use bt_hci::{FromHciBytes, WriteHci};
+    use bt_hci::WriteHci;
 
     use super::*;
     use crate::wire::{SystemCommand, SystemEvent};
@@ -834,15 +890,41 @@ mod tests {
     fn system_commands_carry_their_opcode_and_returns() {
         assert_eq!(FusGetState::OPCODE, 0xFC52);
         assert_eq!(encode(&FusGetState::new()).1, 0);
-        let state =
-            <FusGetState as SystemCommand>::Return::from_hci_bytes_complete(&[0x03]).unwrap();
+
+        let idle = FusGetState::decode_response(&[0x00, 0x00]).unwrap();
+        assert_eq!(idle.kind(), FusStateKind::Idle);
+        assert!(!idle.is_ongoing());
+        assert_eq!(idle.error_code(), None);
+
+        let ongoing = FusGetState::decode_response(&[0x14, 0x00]).unwrap();
+        assert_eq!(ongoing.kind(), FusStateKind::WirelessUpgradeOngoing(0x14));
+        assert!(ongoing.is_ongoing());
+        assert_eq!(ongoing.error_code(), None);
+
+        let not_running = FusGetState::decode_response(&[0xFE]).unwrap();
+        assert_eq!(not_running.kind(), FusStateKind::NotRunning);
+        assert_eq!(not_running.error_code(), None);
+
+        // Wireless stack replies with 1-byte 0xFF on the first FUS_GET_STATE.
+        let ws_reply = FusGetState::decode_response(&[0xFF]).unwrap();
+        assert_eq!(ws_reply.kind(), FusStateKind::Error(None));
+        assert_eq!(ws_reply.error_code(), None);
+
+        let err = FusGetState::decode_response(&[0xFF, 0x03]).unwrap();
         assert_eq!(
-            state.error_code,
-            OrUnknown::Known(FusErrorCode::ImgNotAuthentic)
+            err.kind(),
+            FusStateKind::Error(Some(OrUnknown::Known(FusErrorCode::ImgNotAuthentic)))
         );
-        let unknown =
-            <FusGetState as SystemCommand>::Return::from_hci_bytes_complete(&[0x55]).unwrap();
-        assert_eq!(unknown.error_code, OrUnknown::Unknown(0x55));
+        assert_eq!(
+            err.error_code(),
+            Some(OrUnknown::Known(FusErrorCode::ImgNotAuthentic))
+        );
+
+        let unknown = FusGetState::decode_response(&[0xFF, 0x55]).unwrap();
+        assert_eq!(unknown.error_code(), Some(OrUnknown::Unknown(0x55)));
+
+        assert!(FusGetState::decode_response(&[]).is_err());
+        assert!(FusGetState::decode_response(&[0x00, 0x00, 0x00]).is_err());
 
         let (bytes, len) = encode(&ExtpaConfig::new(
             0x4800_0000,
@@ -858,6 +940,18 @@ mod tests {
 
         assert_eq!(ThreadInit::OPCODE, 0xFC67);
         assert_eq!(encode(&ThreadInit::new()).1, 0);
+        assert_eq!(ThreadInit::decode_response(&[0x00]), Ok(Ok(())));
+        assert_eq!(
+            ThreadInit::decode_response(&[0x01]),
+            Ok(Err(OrUnknown::Known(ShciStatus::UnknownCommand)))
+        );
+        assert_eq!(
+            ThreadInit::decode_response(&[0x55]),
+            Ok(Err(OrUnknown::Unknown(0x55)))
+        );
+        assert!(ThreadInit::decode_response(&[]).is_err());
+        assert!(ThreadInit::decode_response(&[0x00, 0x00]).is_err());
+
         assert_eq!(Mac802154Init::OPCODE, 0xFC6E);
         assert_eq!(encode(&Mac802154Init::new()).1, 0);
         assert_eq!(ZigbeeInit::OPCODE, 0xFC70);
@@ -882,11 +976,16 @@ mod tests {
 
         assert_eq!(ConcurrentGetNextBleEvtTime::OPCODE, 0xFC76);
         assert_eq!(encode(&ConcurrentGetNextBleEvtTime::new()).1, 0);
-        let next = <ConcurrentGetNextBleEvtTime as SystemCommand>::Return::from_hci_bytes_complete(
-            &0x0102_0304u32.to_le_bytes(),
-        )
-        .unwrap();
+        let mut cc = [0u8; 5];
+        cc[1..5].copy_from_slice(&0x0102_0304u32.to_le_bytes());
+        let next = ConcurrentGetNextBleEvtTime::decode_response(&cc)
+            .unwrap()
+            .unwrap();
         assert_eq!(next.relative_time, 0x0102_0304);
+        assert_eq!(
+            ConcurrentGetNextBleEvtTime::decode_response(&[0x11]),
+            Ok(Err(OrUnknown::Known(ShciStatus::UnsupportedFeature)))
+        );
 
         assert_eq!(ConcurrentEnableNext802154EvtNotification::OPCODE, 0xFC77);
         assert_eq!(
@@ -958,8 +1057,9 @@ mod tests {
         assert_eq!(bytes[34..len], iv);
 
         assert!(FusStoreUsrKey::try_new(&[7; 33], UserKeyType::Master).is_err());
-        let index =
-            <FusStoreUsrKey as SystemCommand>::Return::from_hci_bytes_complete(&[2]).unwrap();
+        let index = FusStoreUsrKey::decode_response(&[0x00, 2])
+            .unwrap()
+            .unwrap();
         assert_eq!(index.key_index, 2);
     }
 

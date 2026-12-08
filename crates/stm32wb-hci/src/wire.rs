@@ -1952,18 +1952,27 @@ pub fn assert_event_width<T: FromHciBytes<'static>>(width: usize) {
 /// [`Cmd`](bt_hci::cmd::Cmd) and cannot be sent to the BLE controller by
 /// mistake. The system channel's transport writes [`OPCODE`](Self::OPCODE)
 /// and the encoded [`params`](Self::params) into its command buffer, and
-/// answers with a Command Complete whose first return parameter is the
-/// status, followed by [`Return`](Self::Return).
+/// passes the full Command Complete payload (starting at `cc_evt.payload[0]`)
+/// to [`decode_response`](Self::decode_response): byte 0 is `ShciStatus` for
+/// every command except `FusGetState`, whose byte 0 is the raw FUS state.
 pub trait SystemCommand {
     /// The command opcode.
     const OPCODE: u16;
     /// The parameters, encoded in catalog order.
     type Params: WriteHci;
-    /// The return parameters after the status.
-    type Return: for<'de> FromHciBytes<'de> + Copy;
+    /// The decoded response from the full Command Complete payload.
+    ///
+    /// For status-returning commands this is
+    /// `Result<Return, OrUnknown<ShciStatus>>` (with `Return = ()` when the
+    /// command returns only a status). For `FusGetState` this is `FusState`
+    /// directly.
+    type Response: Copy;
 
     /// The command's parameters.
     fn params(&self) -> &Self::Params;
+
+    /// Decode the full Command Complete payload (starting at `cc_evt.payload[0]`).
+    fn decode_response(payload: &[u8]) -> Result<Self::Response, FromHciBytesError>;
 }
 
 /// An ST vendor event, which bt-hci delivers as [`bt_hci::event::Vendor`]:

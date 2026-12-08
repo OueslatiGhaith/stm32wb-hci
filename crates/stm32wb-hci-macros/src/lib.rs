@@ -385,7 +385,8 @@ pub fn vendor_command(input: TokenStream) -> TokenStream {
 /// system_command! {
 ///     /// Read the state of the firmware upgrade service.
 ///     SHCI_C2_FUS_GetState => FusGetState {} -> FusState {
-///         error_code: u8,
+///         state: u8,
+///         error_code: Option<OrUnknown<FusErrorCode>>,
 ///     }
 /// }
 /// ```
