@@ -341,10 +341,14 @@ pub mod __private {
 mod per_phy {
     use bt_hci::cmd::Cmd;
     use bt_hci::cmd::le::{LeExtCreateConn, LeSetExtScanParams};
-    use stm32wb_hci_macros::{direct_available, direct_extern};
+    use stm32wb_hci_macros::{direct_available, direct_extern, direct_implemented};
 
     use super::__private as d;
     use super::{Direct, Error};
+
+    direct_implemented!(hci_le_set_extended_scan_parameters);
+    direct_implemented!(hci_le_extended_create_connection);
+    direct_implemented!(hci_le_extended_create_connection_v2);
 
     /// The LE 1M and LE Coded PHYs, which scanning may select.
     const SCANNING_PHYS: u8 = 0b101;

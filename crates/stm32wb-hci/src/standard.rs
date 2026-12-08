@@ -37,6 +37,10 @@ vendor_struct! {
 standard_command! {
     /// Set the extended scan parameters. The wrapper always writes two PHY
     /// parameter sets, whatever `scanning_phys` selects.
+    ///
+    /// With the STM32WBA `direct` feature, use `bt_hci::cmd::le::LeSetExtScanParams`,
+    /// whose `Direct` implementation passes one parameter set per selected PHY.
+    #[wire(no_direct)]
     hci_le_set_extended_scan_parameters => LeSetExtScanParams {
         own_address_type: crate::aci::values::HciOwnAddressType,
         scanning_filter_policy: crate::aci::values::ScanningFilterPolicy,
@@ -62,6 +66,10 @@ vendor_struct! {
 standard_command! {
     /// Create a connection with extended advertising. The wrapper always
     /// writes three PHY parameter sets, whatever `initiating_phys` selects.
+    ///
+    /// With the STM32WBA `direct` feature, use `bt_hci::cmd::le::LeExtCreateConn`,
+    /// whose `Direct` implementation passes one parameter set per selected PHY.
+    #[wire(no_direct)]
     hci_le_extended_create_connection => LeExtCreateConn {
         initiator_filter_policy: crate::aci::values::InitiatorFilterPolicy,
         own_address_type: crate::aci::values::HciOwnAddressType,
@@ -76,6 +84,10 @@ standard_command! {
     /// Create a connection, possibly from a subevent of periodic advertising
     /// with responses. The wrapper always writes three PHY parameter sets,
     /// whatever `initiating_phys` selects.
+    ///
+    /// With the STM32WBA `direct` feature, use `bt_hci::cmd::le::LeExtCreateConnV2`,
+    /// whose `Direct` implementation passes one parameter set per selected PHY.
+    #[wire(no_direct)]
     hci_le_extended_create_connection_v2 => LeExtCreateConnV2 {
         advertising_handle: u8,
         subevent: u8,

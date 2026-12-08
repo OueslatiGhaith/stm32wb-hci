@@ -60,7 +60,7 @@ fn expand_on(
         tokens.extend(expanded);
     }
     let c_name = input.c_name.to_string();
-    if channel != Channel::System && crate::direct_enabled() {
+    if channel != Channel::System && !input.no_direct && crate::direct_enabled() {
         tokens.extend(crate::direct::expand_implemented_in(
             bundled,
             &c_name,
@@ -270,7 +270,7 @@ fn expand_variant(command: &Command<'_>, channel: Channel) -> syn::Result<TokenS
             },
         )?
     };
-    let direct_impl = (channel != Channel::System && crate::direct_enabled())
+    let direct_impl = (channel != Channel::System && !input.no_direct && crate::direct_enabled())
         .then(|| {
             crate::direct::expand_declared(
                 c_name,
@@ -485,6 +485,7 @@ impl<'a> Command<'a> {
                 let mut variant = Self {
                     input: Input {
                         attrs: input.attrs.clone(),
+                        no_direct: input.no_direct,
                         c_name: input.c_name.clone(),
                         params: fields_in(&input.params, platform, releases),
                         returns: declared_returns,

@@ -1250,4 +1250,24 @@ mod tests {
         assert!(!tokens.contains("d :: Reader"), "{tokens}");
         assert!(!tokens.contains("d :: Writer"), "{tokens}");
     }
+
+    #[test]
+    fn no_direct_omits_direct_impl_and_marker() {
+        let wba = bundled(Platform::Stm32wba).unwrap();
+        let input: crate::parse::Input = syn::parse_str(
+            "#[wire(no_direct)]
+            hci_le_set_extended_scan_parameters => LeSetExtScanParams {
+                own_address_type: HciOwnAddressType,
+                scanning_filter_policy: ScanningFilterPolicy,
+                scanning_phys: ScanningPhys,
+                scan_param_phy: [ScanParamPhy; 2],
+            }",
+        )
+        .unwrap();
+        let tokens = crate::command::expand_in(&[wba], input, crate::parse::Channel::Standard)
+            .unwrap()
+            .to_string();
+        assert!(!tokens.contains("Direct for LeSetExtScanParams"), "{tokens}");
+        assert!(!tokens.contains("DirectImplemented"), "{tokens}");
+    }
 }
